@@ -3,6 +3,7 @@ services:
     build: .
     image: rit-elasticsearch-icu:8.15.3
     container_name: rit-elasticsearch
+    restart: unless-stopped
     environment:
       - discovery.type=single-node
       - xpack.security.enabled=false
