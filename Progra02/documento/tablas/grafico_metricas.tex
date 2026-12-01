@@ -1,0 +1,22 @@
+% Archivo generado por scripts/tablas.py -- no editar a mano.
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[ybar, width=0.92\linewidth, height=6cm, bar width=18pt,
+        symbolic x coords={P@k, MAP, MRR, nDCG@k, Recall@k, Kappa}, xtick=data,
+        x tick label style={font=\footnotesize},
+        ylabel={Valor}, ymajorgrids, grid style={gray!25},
+        enlarge x limits=0.12, ymin=0, legend style={font=\footnotesize}]
+      \addplot[fill=green!55!black] coordinates {
+      (P@k, 0.5625)
+      (MAP, 0.6741)
+      (MRR, 0.7292)
+      (nDCG@k, 0.7833)
+      (Recall@k, 1.0000)
+      (Kappa, 0.7455)
+      };
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Valores promedio de las métricas calculadas.}
+  \label{fig:metricas}
+\end{figure}

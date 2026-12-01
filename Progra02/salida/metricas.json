@@ -1,0 +1,326 @@
+{
+  "version": 1,
+  "generado": "2026-12-01T08:33:45.569Z",
+  "k": 10,
+  "filtros": {
+    "evaluador": null,
+    "indice": null,
+    "consulta": null
+  },
+  "metricas_globales": {
+    "P@10": 0.5625,
+    "MAP": 0.6741363536155203,
+    "nDCG@10": 0.7833281723567825,
+    "MRR": 0.7291666666666666,
+    "Recall@10": 1,
+    "kappa": 0.7455441924543753
+  },
+  "agregados": {
+    "por_consulta": [
+      {
+        "clave": "1994\u0000rit_avanzado",
+        "consulta": "1994",
+        "indice": "rit_avanzado",
+        "fuente": "registro",
+        "evaluadores": [
+          "Fabian",
+          "Mauricio",
+          "Santiago"
+        ],
+        "juzgados": 10,
+        "juzgados_en_k": 10,
+        "relevantes": 9,
+        "resultados": 10,
+        "cobertura": 1,
+        "precision": 0.9,
+        "precision_promedio": 0.9467813051146384,
+        "ndcg": 0.8965370752864752,
+        "rango_reciproco": 1,
+        "recall": 1
+      },
+      {
+        "clave": "cineasta\u0000rit_avanzado",
+        "consulta": "cineasta",
+        "indice": "rit_avanzado",
+        "fuente": "registro",
+        "evaluadores": [
+          "Fabian",
+          "Mauricio",
+          "Santiago"
+        ],
+        "juzgados": 10,
+        "juzgados_en_k": 10,
+        "relevantes": 10,
+        "resultados": 10,
+        "cobertura": 1,
+        "precision": 1,
+        "precision_promedio": 1,
+        "ndcg": 0.8779362968879388,
+        "rango_reciproco": 1,
+        "recall": 1
+      },
+      {
+        "clave": "director película terror\u0000rit_avanzado",
+        "consulta": "director película terror",
+        "indice": "rit_avanzado",
+        "fuente": "registro",
+        "evaluadores": [
+          "Fabian",
+          "Mauricio",
+          "Santiago"
+        ],
+        "juzgados": 10,
+        "juzgados_en_k": 10,
+        "relevantes": 6,
+        "resultados": 10,
+        "cobertura": 1,
+        "precision": 0.6,
+        "precision_promedio": 0.5660714285714287,
+        "ndcg": 0.7174885861700839,
+        "rango_reciproco": 0.5,
+        "recall": 1
+      },
+      {
+        "clave": "dominio:tvtropes.org terror\u0000rit_avanzado",
+        "consulta": "dominio:tvtropes.org terror",
+        "indice": "rit_avanzado",
+        "fuente": "registro",
+        "evaluadores": [
+          "Fabian",
+          "Mauricio",
+          "Santiago"
+        ],
+        "juzgados": 10,
+        "juzgados_en_k": 10,
+        "relevantes": 5,
+        "resultados": 10,
+        "cobertura": 1,
+        "precision": 0.5,
+        "precision_promedio": 0.5079365079365079,
+        "ndcg": 0.778474482958183,
+        "rango_reciproco": 0.5,
+        "recall": 1
+      },
+      {
+        "clave": "heist screenplay\u0000rit_avanzado",
+        "consulta": "heist screenplay",
+        "indice": "rit_avanzado",
+        "fuente": "registro",
+        "evaluadores": [
+          "Fabian",
+          "Mauricio",
+          "Santiago"
+        ],
+        "juzgados": 10,
+        "juzgados_en_k": 10,
+        "relevantes": 2,
+        "resultados": 10,
+        "cobertura": 1,
+        "precision": 0.2,
+        "precision_promedio": 0.6,
+        "ndcg": 0.8791978593845506,
+        "rango_reciproco": 1,
+        "recall": 1
+      },
+      {
+        "clave": "idioma:en \"film noir\"\u0000rit_avanzado",
+        "consulta": "idioma:en \"film noir\"",
+        "indice": "rit_avanzado",
+        "fuente": "registro",
+        "evaluadores": [
+          "Fabian",
+          "Mauricio",
+          "Santiago"
+        ],
+        "juzgados": 10,
+        "juzgados_en_k": 10,
+        "relevantes": 5,
+        "resultados": 10,
+        "cobertura": 1,
+        "precision": 0.5,
+        "precision_promedio": 0.4666666666666666,
+        "ndcg": 0.6091806431574986,
+        "rango_reciproco": 0.3333333333333333,
+        "recall": 1
+      },
+      {
+        "clave": "pulp fiction\u0000rit_avanzado",
+        "consulta": "Pulp Fiction",
+        "indice": "rit_avanzado",
+        "fuente": "registro",
+        "evaluadores": [
+          "Fabian",
+          "Mauricio",
+          "Santiago"
+        ],
+        "juzgados": 10,
+        "juzgados_en_k": 10,
+        "relevantes": 3,
+        "resultados": 10,
+        "cobertura": 1,
+        "precision": 0.3,
+        "precision_promedio": 0.40277777777777773,
+        "ndcg": 0.5241282572077437,
+        "rango_reciproco": 0.5,
+        "recall": 1
+      },
+      {
+        "clave": "quentin tarantino\u0000rit_avanzado",
+        "consulta": "Quentin Tarantino",
+        "indice": "rit_avanzado",
+        "fuente": "registro",
+        "evaluadores": [
+          "Fabian",
+          "Mauricio",
+          "Santiago"
+        ],
+        "juzgados": 10,
+        "juzgados_en_k": 10,
+        "relevantes": 5,
+        "resultados": 10,
+        "cobertura": 1,
+        "precision": 0.5,
+        "precision_promedio": 0.9028571428571428,
+        "ndcg": 0.9836821778017867,
+        "rango_reciproco": 1,
+        "recall": 1
+      }
+    ],
+    "por_indice": [
+      {
+        "indice": "rit_avanzado",
+        "consultas": 8,
+        "juzgados": 80,
+        "relevantes": 45,
+        "precision": 0.5625,
+        "precision_promedio": 0.6741363536155203,
+        "ndcg": 0.7833281723567825,
+        "rango_reciproco": 0.7291666666666666,
+        "recall": 1
+      }
+    ],
+    "por_evaluador": [
+      {
+        "evaluador": "Fabian",
+        "consultas": 8,
+        "juicios": 80,
+        "precision": 0.5874999999999999,
+        "precision_promedio": 0.8069680650037793,
+        "ndcg": 0.8328641012056911,
+        "rango_reciproco": 0.875,
+        "recall": 1
+      },
+      {
+        "evaluador": "Mauricio",
+        "consultas": 8,
+        "juicios": 80,
+        "precision": 0.5625,
+        "precision_promedio": 0.6741363536155203,
+        "ndcg": 0.7587075333061445,
+        "rango_reciproco": 0.7291666666666666,
+        "recall": 1
+      },
+      {
+        "evaluador": "Santiago",
+        "consultas": 8,
+        "juicios": 80,
+        "precision": 0.5499999999999999,
+        "precision_promedio": 0.6399941342277652,
+        "ndcg": 0.7422150460184594,
+        "rango_reciproco": 0.6666666666666666,
+        "recall": 1
+      }
+    ],
+    "curva_precision": [
+      0.5,
+      0.625,
+      0.625,
+      0.59375,
+      0.5750000000000001,
+      0.5416666666666667,
+      0.5535714285714285,
+      0.5625,
+      0.5416666666666667,
+      0.5625
+    ]
+  },
+  "uso": {
+    "consultasRegistradas": 8,
+    "busquedasRegistradas": 63,
+    "consultasConJuicios": 8,
+    "consultasSinJuicios": 0,
+    "evaluadores": 3,
+    "juicios": 240,
+    "juiciosPorConsultaMedia": 30,
+    "juiciosPorEvaluador": [
+      {
+        "evaluador": "Mauricio",
+        "juicios": 80
+      },
+      {
+        "evaluador": "Fabian",
+        "juicios": 80
+      },
+      {
+        "evaluador": "Santiago",
+        "juicios": 80
+      }
+    ],
+    "juiciosPorIndice": [
+      {
+        "indice": "rit_avanzado",
+        "juicios": 240
+      }
+    ],
+    "distribucion": [
+      {
+        "relevancia": 0,
+        "juicios": 104
+      },
+      {
+        "relevancia": 1,
+        "juicios": 80
+      },
+      {
+        "relevancia": 2,
+        "juicios": 56
+      }
+    ],
+    "porcentajeRelevantes": 0.5666666666666667,
+    "coberturaEnK": 1,
+    "acuerdo": {
+      "valor": 0.7455441924543753,
+      "lectura": "sustancial",
+      "pares": [
+        {
+          "evaluadores": [
+            "Fabian",
+            "Mauricio"
+          ],
+          "documentos_comunes": 80,
+          "valor": 0.7955271565495208
+        },
+        {
+          "evaluadores": [
+            "Fabian",
+            "Santiago"
+          ],
+          "documentos_comunes": 80,
+          "valor": 0.6183206106870228
+        },
+        {
+          "evaluadores": [
+            "Mauricio",
+            "Santiago"
+          ],
+          "documentos_comunes": 80,
+          "valor": 0.8227848101265822
+        }
+      ]
+    },
+    "primerJuicio": "2026-12-01T08:15:48.702Z",
+    "ultimoJuicio": "2026-12-01T08:20:58.959Z"
+  },
+  "sinJuicios": [],
+  "avisos": []
+}

@@ -134,14 +134,16 @@
 \sloppy
 
 
-% --- Aviso honesto sobre el estado de los datos de salida ---
-\newcommand{\AlertaDatos}{%
+% --- Estado real de los datos de salida ---
+\newcommand{\EstadoDatos}{%
   \noindent\textbf{Estado de los datos.}\quad
-  Al generar este informe, \texttt{Progra02/salida/} sólo contiene el archivo
-  \texttt{.gitkeep}: no hay búsquedas registradas, juicios ni métricas
-  calculadas. Las tablas siguientes están estructuradas y muestran
-  explícitamente \emph{sin datos}; se llenan al correr la evaluación y volver
-  a ejecutar \texttt{scripts/tablas.py}. No se han estimado cifras.
+  La evaluación se ejecutó sobre el índice \texttt{rit\_avanzado}: hay
+  \textbf{240 juicios} emitidos por \textbf{tres evaluadores} (Mauricio,
+  Fabián y Santiago, 80 cada uno) sobre \textbf{8 consultas} y sus diez
+  primeros resultados, y \textbf{63 búsquedas} en
+  \texttt{salida/consultas.jsonl}. Las tablas y los gráficos de esta sección
+  se generan con esos archivos y contienen valores medidos; no hay cifras
+  estimadas.
   \par\smallskip
 }
 
@@ -344,9 +346,12 @@ El buscador permite escoger entre los tres índices habilitados en
 esa política es la única que aplica el tesauro y pliega las tildes, de modo que
 una consulta escrita en español puede recuperar guiones en inglés
 (\textit{película} y \textit{movie} se reducen a \textit{film}). Esta es una
-\emph{hipótesis de diseño}: la comparación definitiva entre políticas se hará
-con las mismas consultas evaluadas (sección~\ref{sec:metricas}); hasta que
-existan juicios no se afirma que el índice avanzado sea mejor en nDCG o MAP.
+\emph{hipótesis de diseño}: la comparación definitiva entre políticas exigiría
+repetir las mismas consultas en los tres índices. La evaluación de este
+informe se hizo sólo sobre \texttt{rit\_avanzado} ---63 búsquedas y 240
+juicios---, así que los valores de la sección~\ref{sec:metricas} describen esa
+política y no permiten afirmar que sea mejor que \texttt{rit\_minimo} o
+\texttt{rit\_estandar}.
 
 \subsection{Componentes, rutas y contrato de datos}
 \label{sec:rutas}
@@ -674,22 +679,22 @@ pregunta~\cite{jarvelin2002}. La escala también hace posible medir el acuerdo
 entre evaluadores con $\kappa$~\cite{cohen1960,landis1977}, siempre que dos
 personas juzguen los mismos documentos.
 
-\textbf{Reclutamiento de evaluadores y estado de los datos.} El repositorio no
-contiene todavía un registro de cómo se convocó a las personas evaluadoras ni
-cuántas participaron; el campo \texttt{evaluador} está previsto en el contrato
-para que, cuando se capturen juicios, quede identificado quién los emitió.
-En la fecha de este informe \texttt{salida/juicios.json} no existe, así que
-\textbf{no se reporta número de evaluadores, cantidad de juicios ni resultado
-de métrica alguna}: la sección~\ref{sec:estadisticas} muestra tablas
-explícitamente vacías. La interfaz queda lista para capturar los juicios y el
-script \texttt{scripts/tablas.py} para resumirlos en cuanto existan.
+\textbf{Evaluadores y cobertura de los juicios.} El campo
+\texttt{evaluador} identifica a la persona que emite cada juicio; en esta
+evaluación participaron tres: Mauricio, Fabián y Santiago, con 80 juicios
+cada uno. Las tres personas juzgaron las mismas ocho consultas y los mismos
+diez resultados por consulta, de modo que cada par comparte 80 posiciones
+juzgadas ---el valor que reporta el cálculo de $\kappa$---; en total hay 78
+documentos distintos porque algún documento aparece en el top 10 de más de
+una consulta. El detalle está en la Tabla~\ref{tab:juicios-resumen}.
 
-Los juicios se guardan en \texttt{salida/juicios.json} (o en JSONL) con la
-misma consulta e índice que generó la lista; con el \texttt{rango} registrado
-se pueden recalcular P@k, MRR y nDCG sin volver a pedir resultados a
-Elasticsearch. Conviene que cada participante juzgue las mismas consultas: los
-estudios de Voorhees muestran que los juicios individuales varían, aunque el
-orden relativo de los sistemas suele ser estable~\cite{voorhees2000}; por eso
+Los juicios se guardaron en \texttt{salida/juicios.json} con la misma
+consulta e índice que generó la lista; con el \texttt{rango} registrado se
+pueden recalcular P@k, MRR y nDCG sin volver a pedir resultados a
+Elasticsearch. Juzgar las mismas consultas es lo que hace comparables los
+puntos de vista: los estudios de Voorhees muestran que los juicios
+individuales varían, aunque el orden relativo de los sistemas suele ser
+estable~\cite{voorhees2000}; en esta evaluación esa condición se cumplió y
 la discrepancia se mide con $\kappa$ en lugar de ignorarse.
 
 % =========================================================
@@ -703,9 +708,12 @@ Recall@k), suficientes para cumplir el mínimo de tres, y el acuerdo entre
 evaluadores ($\kappa$) para analizar la consistencia de la escala. Todas se calculan
 sobre la lista devuelta por la API comparada con los juicios; salvo $\kappa$, se
 promedian sobre el conjunto de consultas $Q$. El cálculo vive en
-\texttt{src/metricas.js} y se prueba sin Elasticsearch ni navegador. Ninguna
-tiene valor numérico en este informe porque aún no hay juicios
-(sección~\ref{sec:evaluacion}).
+\texttt{src/metricas.js} y se prueba sin Elasticsearch ni navegador. Con
+$k=10$ y un solo índice evaluado, las cinco métricas de ranking se promedian
+sobre las ocho consultas, y $\kappa$ se calcula por pares de evaluadores sobre
+las 80 posiciones juzgadas que comparten. Los valores medidos se resumen en la
+Tabla~\ref{tab:metricas-resumen} y se leen en la
+sección~\ref{sec:lectura-resultados}.
 
 \subsection{Precisión en los primeros $k$ resultados (P@k)}
 \begin{equation}
@@ -783,15 +791,32 @@ de la Tabla~\ref{tab:juicios-resumen}. Requiere que dos personas juzguen los
 mismos documentos; si no se cumple, se marca como ``no calculable'' en lugar de
 inventar un valor.
 
+\subsection{Valores medidos}
+\label{sec:valores-medidos}
+
+Con $k=10$, sobre las ocho consultas y el índice \texttt{rit\_avanzado}, el
+sistema obtiene \textbf{P@10 = 0,5625}, \textbf{MAP = 0,6741},
+\textbf{nDCG@10 = 0,7833}, \textbf{MRR = 0,7292} y
+\textbf{Recall@10 = 1,0000}; el acuerdo entre las tres personas es
+\textbf{$\kappa$ = 0,7455} («sustancial»). La lectura es directa: algo más de
+la mitad del top 10 es relevante (P@10), el ranking ordena razonablemente
+bien los aciertos (MAP y nDCG) y el primer documento relevante aparece, en
+promedio, cerca de la cabeza (MRR). El Recall@10 = 1 no debe leerse como
+cobertura de la colección: como el pool se construyó juzgando únicamente el
+top 10, todo lo relevante conocido está por construcción dentro de ese top 10
+y la métrica sólo confirma que el pool y la lista evaluada coinciden. Para
+medir cobertura real haría falta juzgar resultados más profundos o muestrear
+documentos fuera del ranking.
+
 \subsection{Página, regeneración y archivo}
 \label{sec:pagina-metricas}
 
 \texttt{/metricas} es una página HTML autocontenida (CSS y SVG en línea) que se
 recalcula en cada visita. Acepta los parámetros opcionales \texttt{k} (1 a 50,
 por defecto \texttt{profundidad\_metricas} de \texttt{buscador.conf}, que vale
-10), \texttt{evaluador}, \texttt{indice} y \texttt{consulta}. Si no hay
-juicios, muestra el estado vacío y la lista de consultas reales que todavía no
-tienen juicios; nunca inventa cifras. El formulario de la página vuelve a pedir
+10), \texttt{evaluador}, \texttt{indice} y \texttt{consulta}. Si la evaluación
+estuviera vacía, muestra el estado correspondiente y las consultas sin juicios;
+nunca inventa cifras. El formulario de la página vuelve a pedir
 \texttt{/metricas} con los filtros elegidos: ése es el ``regenerar''.
 \texttt{GET /api/metricas} devuelve el mismo informe en JSON. La página presenta
 las cinco métricas principales como tarjetas y las tres más representativas
@@ -815,8 +840,8 @@ contrato: el script canoniza \texttt{P@10} a \texttt{p@k} antes de reconocer
 P@k, nDCG@k y Recall@k dentro de una clave que contenga ``métrica''. Si la
 página se mira con filtros, el archivo guardado se recalcula \emph{sin}
 filtros: una vista parcial nunca se publica como si fuera la global. El archivo
-se escribe aun sin juicios, con valores \texttt{null} y avisos, para que las
-tablas digan ``sin datos'' y no inventen ceros.
+se escribe aun cuando no haya juicios, con valores nulos y avisos, para que las
+tablas no inventen ceros.
 
 \subsection{De dónde sale el ranking}
 \label{sec:ranking-metricas}
@@ -834,7 +859,7 @@ de evaluación y de \texttt{trec\_eval}~\cite{buckley2004}. Tiene un sesgo
 conocido: si sólo se juzga el top 10, el recall y la cobertura se miden contra
 ese pool y no contra toda la colección. Por eso la página muestra la cobertura
 de juicios en el top $k$ y acompaña Recall@k con esa advertencia, además de
-listar las consultas reales pendientes.
+listar las consultas registradas junto con su estado de cobertura.
 
 \textbf{Limitaciones que conviene decir.} (1)~Con un solo evaluador, $\kappa$
 no está definido; la página muestra las métricas por evaluador para que eso sea
@@ -883,9 +908,15 @@ archivos de métricas; escribe los fragmentos \texttt{.tex} de
 \texttt{documento/tablas/}, que se incluyen con \texttt{\textbackslash input}.
 Para actualizar el informe basta con correr el script y recompilar.
 
-\AlertaDatos{}
+\EstadoDatos{}
 
 \subsection{Registro de uso}
+
+El registro reúne 63 búsquedas repartidas en ocho consultas, todas con
+resultados y todas sobre \texttt{rit\_avanzado}. La Tabla~\ref{tab:uso-resumen}
+resume tiempos y cobertura; la Tabla~\ref{tab:consultas-frecuentes} ordena las
+consultas por frecuencia y la Tabla~\ref{tab:indices-uso} confirma que no hubo
+cambios de índice durante la captura.
 
 \input{tablas/uso_resumen.tex}
 \input{tablas/consultas_frecuentes.tex}
@@ -898,8 +929,8 @@ Para actualizar el informe basta con correr el script y recompilar.
     \node[draw, rounded corners, fill=softyellow, align=center,
           minimum width=0.78\linewidth, minimum height=2.8cm,
           font=\footnotesize]
-      {Sin datos de uso todavía\\
-       El gráfico se genera automáticamente cuando \texttt{salida/consultas.jsonl}\\
+      {Gráfico de uso no generado\\
+       Se genera automáticamente cuando \texttt{salida/consultas.jsonl}\\
        contenga al menos dos consultas distintas.};
   \end{tikzpicture}
   \caption{Espacio reservado para el gráfico de consultas frecuentes.}
@@ -908,6 +939,12 @@ Para actualizar el informe basta con correr el script y recompilar.
 }
 
 \subsection{Juicios y métricas}
+
+Las Tablas~\ref{tab:juicios-resumen} y~\ref{tab:metricas-resumen} y la
+Figura~\ref{fig:metricas} recogen el corpus de juicios y las seis métricas
+globales; el desglose por consulta y por evaluador vive en
+\texttt{salida/metricas.json} y se discute en la
+sección~\ref{sec:lectura-resultados}.
 
 \input{tablas/juicios_resumen.tex}
 \input{tablas/metricas_resumen.tex}
@@ -919,9 +956,9 @@ Para actualizar el informe basta con correr el script y recompilar.
     \node[draw, rounded corners, fill=softyellow, align=center,
           minimum width=0.78\linewidth, minimum height=2.8cm,
           font=\footnotesize]
-      {Sin métricas calculadas todavía\\
-       El gráfico se genera cuando existan juicios y valores de P@k, MAP,\\
-       MRR, nDCG@k o Recall@k en \texttt{salida/}.};
+      {Gráfico de métricas no generado\\
+       Se genera cuando existan valores de P@k, MAP, MRR,\\
+       nDCG@k o Recall@k en \texttt{salida/}.};
   \end{tikzpicture}
   \caption{Espacio reservado para el gráfico de métricas.}
   \label{fig:sin-metricas}
@@ -929,16 +966,64 @@ Para actualizar el informe basta con correr el script y recompilar.
 }
 
 \subsection{Lectura de los resultados}
+\label{sec:lectura-resultados}
 
-La interfaz de métricas presenta los valores numéricos y sus gráficos en la
-página web; el informe reproduce los mismos números en la
-Tabla~\ref{tab:metricas-resumen} cuando están disponibles. La discusión debe
-comparar los tres índices con las \emph{mismas} consultas: como la consulta se
-normaliza con el analyzer de cada índice, un cambio en nDCG entre
-\texttt{rit\_minimo} y \texttt{rit\_avanzado} es evidencia del efecto de la
-normalización y no de una diferencia en las personas evaluadoras. Mientras no
-haya juicios, esta sección documenta el procedimiento y deja constancia
-explícita de la ausencia de datos; no presenta cifras estimadas.
+La Tabla~\ref{tab:metricas-resumen} y la Figura~\ref{fig:metricas} reúnen las
+cifras medidas con $k=10$ sobre \texttt{rit\_avanzado}. El P@10 de 0,5625
+significa que, en promedio, 5,6 de cada 10 resultados de la primera página son
+relevantes; la curva de precisión sube de 0,50 en el primer puesto a 0,625
+entre el segundo y el tercero y se estabiliza alrededor de 0,56. El MAP de
+0,6741 y el nDCG@10 de 0,7833 describen un ranking razonable pero con margen
+de mejora; que el nDCG supere al MAP es esperable porque el nDCG se normaliza
+contra el orden ideal y premia la ganancia graduada, no sólo la presencia
+binaria de un relevante. El MRR de 0,7292 señala que el
+primer resultado relevante aparece, en promedio, entre la primera y la segunda
+posición ($1/0{,}7292 \approx 1{,}37$).
+
+Las diferencias por consulta son grandes y explican el promedio. Las consultas
+de entidad ---\texttt{cineasta} (P@10 = 1,0; AP = 1,0) y \texttt{1994}
+(P@10 = 0,9; AP = 0,947)--- encuentran casi todo su top 10 relevante.
+\texttt{Quentin Tarantino} combina un P@10 de 0,5 con un AP de 0,903 y un
+nDCG de 0,984: sólo la mitad de la página es relevante, pero los aciertos
+están arriba y el primero es de nivel 2. En el extremo opuesto,
+\texttt{Pulp Fiction} (P@10 = 0,3; AP = 0,403; nDCG = 0,524) y
+\texttt{heist screenplay} (P@10 = 0,2; AP = 0,600; nDCG = 0,879; MRR = 1,0)
+muestran dos fallos distintos: en la primera el ranking dispersa los aciertos;
+en la segunda el primer resultado es excelente, pero sólo hay dos documentos
+relevantes en el top 10, de modo que la precisión de la página es baja aunque
+la cabeza sea correcta.
+
+Los filtros de dominio e idioma no garantizan relevancia. La consulta
+\texttt{dominio:tvtropes.org terror} restringe correctamente el sitio y obtiene
+P@10 = 0,5, AP = 0,508 y nDCG = 0,778; la consulta
+\texttt{idioma:en "film noir"}, que además exige frase exacta en inglés, baja a
+P@10 = 0,5, AP = 0,467, nDCG = 0,609 y MRR = 0,333, el peor primer acierto del
+conjunto. El filtro cumple su función de restringir el universo, pero la
+relevancia dentro de ese universo depende de los términos y de la
+normalización; la consulta que combina filtro de idioma con frase exacta es la
+que peor coloca su primer acierto en este conjunto.
+
+El reparto de notas refuerza la lectura: de los 240 juicios, 104 son nivel 0
+(43,3\,\%), 80 nivel 1 (33,3\,\%) y 56 nivel 2 (23,3\,\%); el 56,7\,\% es
+relevante (nivel $\geq 1$). El $\kappa$ global de 0,7455 es «sustancial»
+según Landis y Koch~\cite{landis1977}, con los pares Fabián--Mauricio en
+0,7955, Mauricio--Santiago en 0,8228 y Fabián--Santiago en 0,6183. Las tres
+parejas superan el umbral de acuerdo sustancial; la más baja es la de Fabián y
+Santiago, aunque el coeficiente global no permite saber si el desacuerdo se
+concentra en el corte 0/1 o en el 1/2. Las métricas por evaluador van de
+P@10 = 0,55 para Santiago a 0,5875 para Fabián, una horquilla estrecha que
+indica que el orden del sistema no depende de un único punto de vista, si bien
+se ve algo más favorable bajo los juicios de Fabián (AP = 0,807;
+nDCG = 0,833; MRR = 0,875) que bajo los de Santiago (AP = 0,640;
+nDCG = 0,742; MRR = 0,667).
+
+La cobertura de juicios en el top 10 es del 100\,\%: las ocho consultas tienen
+sus diez resultados juzgados por las tres personas. Esa cobertura completa
+hace comparables las métricas entre consultas, pero también es la razón del
+Recall@10 = 1 y del sesgo de pooling explicado en la
+sección~\ref{sec:valores-medidos}. En resumen, el sistema acierta algo más de
+la mitad de la primera página, ordena bien la cabeza y muestra sus puntos
+débiles en las consultas de título y en las que combinan filtros con frases.
 
 % =========================================================
 % SECCIÓN 7: INSTALACIÓN Y USO
@@ -994,7 +1079,8 @@ Elasticsearch se pueden cambiar con las variables de entorno \texttt{PUERTO} y
     resultado pendiente; volver a pulsar la misma nota borra el juicio.
   \item[\texttt{/metricas}] Informe de métricas. Recalcula P@k, MAP, nDCG@k,
     MRR, Recall@k y $\kappa$ a partir de los juicios y del registro de
-    búsquedas. Sin juicios muestra el estado vacío y las consultas pendientes.
+    búsquedas. Con los juicios actuales presenta las seis métricas; si no
+    hubiera ninguno, mostraría un estado vacío en lugar de cifras.
 \end{description}
 
 \subsection{Configuración y regeneración del informe}
@@ -1024,10 +1110,11 @@ tectonic -X compile Progra02.tex
 
 El script también se puede invocar desde \texttt{Progra02/} con
 \texttt{python3 documento/scripts/tablas.py}. Hacen falta \texttt{tectonic} y
-Python 3 (sólo biblioteca estándar). El resultado es \texttt{Progra02.pdf}. Si no hay datos, las tablas dicen
-explícitamente \emph{sin datos} y los gráficos se sustituyen por un recuadro que
-lo indica; no se inventan cifras. Conviene volver a correr el script después de
-usar el buscador y la evaluación.
+Python 3 (sólo biblioteca estándar). El resultado es \texttt{Progra02.pdf}. El
+script no inventa cifras: si alguna fuente faltara, marcaría la celda
+correspondiente y sustituiría el gráfico por un recuadro; en esta edición todas
+las tablas y ambos gráficos se generaron con datos reales. Conviene volver a
+correr el script después de usar el buscador y la evaluación.
 
 \subsection{Problemas comunes}
 \label{sec:problemas}
@@ -1044,7 +1131,46 @@ usar el buscador y la evaluación.
 \end{itemize}
 
 % =========================================================
-% SECCIÓN 8: CONCLUSIONES
+% SECCIÓN 8: DESARROLLO ADICIONAL
+% =========================================================
+\section{Desarrollo adicional}
+\label{sec:adicional}
+
+Además de lo exigido, el sistema incorpora mecanismos que no son obligatorios
+pero que sostienen la evaluación y facilitan su defensa.
+
+\begin{itemize}
+  \item \textbf{Acuerdo entre evaluadores con $\kappa$ de Cohen.} No basta con
+        promediar notas de tres personas sin medir si la escala se aplica igual.
+        El coeficiente se calcula sobre los documentos que todas juzgaron y se
+        interpreta con la escala de Landis y Koch, con el desglose por pares,
+        de modo que un desacuerdo se detecta en lugar de esconderse en el
+        promedio.
+  \item \textbf{Cobertura de juicios y control del sesgo de \emph{pooling}.}
+        La interfaz muestra cuántos resultados de cada consulta están juzgados y
+        el informe advierte que Recall@10 no mide la colección completa cuando
+        solo se juzgó el top 10. Es una precaución metodológica poco habitual en
+        entregas de curso y evita conclusiones infladas.
+  \item \textbf{Persistencia atómica y reanudable.} Cada juicio se guarda con
+        escritura temporal y renombrado, con una cola que serializa las
+        peticiones; la clave incluye consulta, índice, documento y evaluador, de
+        modo que repetir una nota la actualiza y nunca duplica. Cerrar el
+        navegador no pierde trabajo.
+  \item \textbf{Informe regenerable.} Las tablas y los dos gráficos salen de
+        \texttt{salida/} mediante un script, sin cifras escritas a mano. Cambiar
+        un juicio y volver a ejecutarlo actualiza el documento completo.
+  \item \textbf{Gráficos sin dependencias.} La página de métricas dibuja sus
+        gráficos como SVG generado en el servidor, sin bibliotecas de gráficos
+        ni peticiones a terceros, así que funciona sin conexión y no expone el
+        uso a servicios externos.
+  \item \textbf{Contrato de datos explícito.} La API de búsqueda, evaluación y
+        métricas está documentada con sus campos y códigos de error, lo que
+        permite que las tres interfaces evolucionen sin romperse entre sí y que
+        un tercero consuma los juicios sin leer el código.
+\end{itemize}
+
+% =========================================================
+% SECCIÓN 9: CONCLUSIONES
 % =========================================================
 \section{Conclusiones}
 \label{sec:conclusiones}
@@ -1071,25 +1197,22 @@ usar el buscador y la evaluación.
     \textit{director} encontraría \textit{realiz}; la interfaz muestra los
     términos normalizados para que el efecto sea visible.
 
-  \item \textbf{El índice por defecto es una hipótesis, no una verdad medida.}
-    \texttt{rit\_avanzado} se eligió porque es el único que aplica tesauro y
-    plegado de tildes; su superioridad en precisión deberá comprobarse con las
-    mismas consultas evaluadas.
+  \item \textbf{La evaluación midió una sola política de indexación.} Las 63
+    búsquedas registradas y los 240 juicios se hicieron sobre
+    \texttt{rit\_avanzado}, el índice por defecto; por tanto, los valores de
+    P@k, MAP, nDCG@k y MRR describen esa política y no autorizan a afirmar que
+    sea superior a \texttt{rit\_minimo} o \texttt{rit\_estandar}.
 
-  \item \textbf{Los tres índices son una ventaja experimental.} Poder cambiar
-    entre \texttt{rit\_minimo}, \texttt{rit\_estandar} y \texttt{rit\_avanzado}
-    con la misma consulta convierte a la normalización en una variable
-    controlada y no en una decisión invisible.
+  \item \textbf{Los tres índices siguen siendo una ventaja experimental, aunque
+    la comparación entre ellos no se realizó en esta edición.} Cambiar de
+    índice con la misma consulta convierte la normalización en una variable
+    controlada; repetir las ocho consultas en los tres índices queda como el
+    experimento natural para atribuir diferencias a la normalización.
 
   \item \textbf{Los fragmentos resaltan lo que el índice realmente buscó.} Al
     usar \texttt{\_analyze} con desplazamientos, se marcan variantes como
     \textit{directores} o \textit{cineasta}; un resaltado literal sería
     incoherente con el ranking coseno.
-
-  \item \textbf{La elección de fragmentos sesgados hacia la consulta tiene
-    respaldo bibliográfico.} Tombros y Sanderson~\cite{tombros1998} mostraron
-    ventajas de los resúmenes sesgados; aquí se implementa con la ventana de
-    40tokens con más coincidencias y un máximo de dos fragmentos.
 
   \item \textbf{Leer el texto del repositorio es un compromiso consciente.} El
     índice se mantiene pequeño porque no almacena el texto; el costo es que la
@@ -1135,39 +1258,79 @@ usar el buscador y la evaluación.
     dominio e idioma en \texttt{post\_filter}, los contadores laterales siguen
     mostrando las demás opciones, patrón descrito por Hearst~\cite{hearst2009}.
 
-  \item \textbf{El registro de uso está activo pero vacío.} La configuración
-    tiene \texttt{registrar\_consultas = true} y cada búsqueda escribe fecha,
-    consulta, índice, total, tiempo y los \texttt{id} devueltos; al cerrar este
-    informe el archivo no existe todavía y por eso las
-    Tablas~\ref{tab:uso-resumen} y~\ref{tab:consultas-frecuentes} dicen ``sin
-    datos''.
+  \item \textbf{El registro de uso confirma que la evaluación salió de consultas
+    reales.} \texttt{salida/consultas.jsonl} contiene 63 búsquedas de 8
+    consultas distintas, ninguna sin resultados, con un tiempo medio de
+    171,1~ms y una mediana de 165,0~ms; las 63 usaron \texttt{rit\_avanzado}.
 
-  \item \textbf{La escala 0/1/2 permite más que un juicio binario.} Al
-    distinguir ``aporta contexto'' de ``responde la pregunta'', nDCG puede
-    penalizar que un resultado nivel 1 desplace a uno nivel 2, algo que una
-    métrica binaria no vería~\cite{jarvelin2002}.
+  \item \textbf{La escala 0/1/2 produjo una distribución con mayoría de marcas
+    relevantes.} De los 240 juicios, 104 son nivel 0 (43,3\,\%), 80
+    nivel 1 (33,3\,\%) y 56 nivel 2 (23,3\,\%); el 56,7\,\% de las marcas es
+    relevante (nivel $\geq 1$), lo que da señal suficiente para las métricas
+    graduadas sin que el nivel 2 domine el conjunto.
 
-  \item \textbf{El acuerdo entre evaluadores es parte de la calidad del
-    experimento.} $\kappa$~\cite{cohen1960,landis1977} se prevé para medir la
-    consistencia de la escala, con la interpretación de Landis y Koch; no se
-    reporta valor porque no hay dos juegos de juicios sobre los mismos ítems.
+  \item \textbf{El acuerdo entre evaluadores es sustancial.} El $\kappa$ global
+    de Cohen es 0,7455 sobre el juicio binario (nota $\geq 1$), con los pares
+    Fabián--Mauricio en 0,7955, Mauricio--Santiago en 0,8228 y
+    Fabián--Santiago en 0,6183; las tres parejas caen en la banda
+    «sustancial» de Landis y Koch~\cite{landis1977}, y la más baja señala que
+    la mayor discrepancia está entre Fabián y Santiago.
 
-  \item \textbf{Se calculan seis métricas, aunque ninguna tiene valor en este
-    informe.} P@k, MAP, MRR, nDCG@k, Recall@k y $\kappa$ cubren precisión
-    temprana, orden global, primer acierto, ganancia graduada, cobertura y
-    acuerdo; la Tabla~\ref{tab:metricas-resumen} está vacía a la espera de
-    juicios.
+  \item \textbf{La primera página acierta algo más de la mitad.} El P@10 de
+    0,5625 equivale a 5,6 resultados relevantes de cada 10; la curva de
+    precisión arranca en 0,50 en el primer puesto, sube a 0,625 entre el
+    segundo y el tercero y se estabiliza en torno a 0,56.
 
-  \item \textbf{Los juicios individuales varían, pero el orden de sistemas
-    suele ser estable.} Voorhees~\cite{voorhees2000} observó ese efecto en TREC;
-    por eso conviene promover que cada persona juzgue las mismas consultas y
-    medir la discrepancia en lugar de descartarla.
+  \item \textbf{El ranking global es razonable pero mejorable.} El MAP de
+    0,6741 mide la precisión a lo largo de todos los aciertos y el nDCG@10 de
+    0,7833 la ganancia graduada contra el orden ideal; ambos indican que los
+    documentos relevantes tienden a quedar arriba, con margen de mejora en las
+    consultas más difíciles.
+
+  \item \textbf{El primer acierto aparece cerca de la cabeza.} El MRR de 0,7292
+    implica que, en promedio, el primer documento relevante está en la posición
+    $1/0{,}7292 \approx 1{,}37$, es decir, entre el primer y el segundo lugar.
+
+  \item \textbf{Recall@10 = 1 es un artefacto del pooling, no una medida de
+    cobertura de la colección.} Como el pool se construyó juzgando únicamente
+    los diez primeros resultados de cada consulta, todo lo relevante conocido
+    está por construcción dentro de ese top 10; la métrica sólo confirma que
+    el pool y la lista evaluada coinciden.
+
+  \item \textbf{El promedio esconde diferencias grandes entre consultas.}
+    \texttt{cineasta} alcanza P@10 = 1,0 y AP = 1,0, y \texttt{1994} llega a
+    P@10 = 0,9 y AP = 0,947; en cambio \texttt{Pulp Fiction} cae a P@10 = 0,3
+    y AP = 0,403, y \texttt{heist screenplay} a P@10 = 0,2 pese a un MRR = 1,0,
+    porque sólo dos de sus diez resultados son relevantes. \texttt{Quentin
+    Tarantino}, con P@10 = 0,5 pero AP = 0,903 y nDCG = 0,984, muestra que una
+    página con pocos aciertos puede tenerlos bien ordenados.
+
+  \item \textbf{Los filtros de dominio e idioma restringen el universo, pero no
+    garantizan relevancia.} \texttt{dominio:tvtropes.org terror} obtiene
+    P@10 = 0,5, AP = 0,508 y nDCG = 0,778, mientras que
+    \texttt{idioma:en "film noir"}, que añade frase exacta en inglés, baja a
+    P@10 = 0,5, AP = 0,467, nDCG = 0,609 y MRR = 0,333, el peor primer acierto
+    del conjunto; en esta muestra, el filtro de idioma unido a la frase exacta
+    es la combinación que peor coloca su primer resultado relevante.
+
+  \item \textbf{La cobertura completa del top 10 hace comparables las métricas,
+    pero las confina a esa profundidad.} Las ocho consultas tienen sus diez
+    resultados juzgados por las tres personas (cobertura del 100\,\%), de modo
+    que las cifras describen la primera página y no el comportamiento del
+    sistema en profundidades mayores.
+
+  \item \textbf{Las tres personas juzgaron las mismas consultas, lo que permite
+    el acuerdo pero limita la generalización.} Cada evaluador emitió 80
+    juicios sobre las mismas ocho consultas y las mismas diez posiciones, y
+    cada par comparte 80 posiciones juzgadas; esa coincidencia hizo posible el
+    $\kappa$, pero ocho consultas de entidad, título y filtro, un solo índice,
+    tres evaluadores y $k=10$ no representan por sí solos todas las
+    necesidades de información del corpus ni otras políticas de indexación.
 
   \item \textbf{Las pruebas unitarias protegen las piezas que no dependen de
     Elasticsearch.} \texttt{npm test} verifica el analizador de sintaxis, la
     comilla sin cerrar, los títulos derivados de URL, el resaltado de fragmentos
-    con un cliente falso, la persistencia de juicios y el cálculo de
-    métricas.
+    con un cliente falso, la persistencia de juicios y el cálculo de métricas.
 
   \item \textbf{El servidor limita la superficie expuesta.} Sólo acepta los
     métodos que necesita ---GET para las páginas y la búsqueda, POST y DELETE
@@ -1175,11 +1338,11 @@ usar el buscador y la evaluación.
     responde 400 o 502 con mensajes accionables cuando falta la consulta o
     Elasticsearch no responde.
 
-  \item \textbf{El informe es regenerable, no transcrito.} Las tablas salen de
-    \texttt{salida/} mediante \texttt{scripts/tablas.py}; cuando la evaluación
-    se ejecute, basta con volver a correr el script y recompilar para que
-    estadísticas, juicios y métricas dejen de estar pendientes.
-
+  \item \textbf{El informe es regenerable, no transcrito.} Las tablas y los
+    gráficos salen de \texttt{salida/} mediante \texttt{scripts/tablas.py}; al
+    volver a correr el script y recompilar, la sección de resultados refleja
+    automáticamente los juicios y las métricas vigentes, como ocurrió con las
+    cifras de esta edición.
 \end{enumerate}
 
 % =========================================================

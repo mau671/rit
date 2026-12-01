@@ -19,7 +19,7 @@ almacenamiento compartido y el archivo de índice:
 |---|---|---|---|
 | **Almacenamiento** | `Progra00/` | Cosecha web, extracción de texto limpio, deduplicación y persistencia | Completo |
 | **Indexador** | `Progra01/` | Índice invertido binario `.idx`, ponderación TF/IDF y ranking | Completo |
-| **Buscador** | `Progra02/` | Interfaz de búsqueda, evaluación de relevancia y métricas | Completo; faltan los juicios de personas |
+| **Buscador** | `Progra02/` | Interfaz de búsqueda, evaluación de relevancia y métricas | Completo |
 
 ```mermaid
 flowchart LR
