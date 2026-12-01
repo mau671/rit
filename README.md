@@ -170,10 +170,12 @@ genera con el script de abajo.
 bash scripts/empaquetar_entrega.sh
 ```
 
-Genera `entrega_rit.tar.gz` en la raíz. Incluye el repositorio Git completo
-(con `.git`), los tres proyectos con sus fuentes LaTeX, PDFs, tablas, datos y
-enunciados, los tres índices `Progra01/propio/salida/indice_*.idx` y los
-artefactos de `Progra01/elasticsearch/salida/`.
+Genera `Progra01.tar.gz` y `Progra02.tar.gz` en la raíz, uno por entrega.
+Ambos incluyen el repositorio Git (la carpeta `rit/` con `.git`) y el árbol
+completo de su proyecto con fuentes LaTeX, PDF, tablas, datos, enunciados y,
+en el caso de Progra01, los tres índices `propio/salida/indice_*.idx` y los
+artefactos de `elasticsearch/salida/`. En Progra02 se incluyen además los
+juicios, las métricas y el registro de consultas.
 
 El corpus `Progra00/almacenamiento/` se excluye por tamaño (varios GiB). Los
 indexadores lo leen desde esa ruta, así que hay que restaurarlo al descomprimir
