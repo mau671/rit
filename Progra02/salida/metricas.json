@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generado": "2026-12-01T08:33:45.569Z",
+  "generado": "2026-12-01T09:13:45.943Z",
   "k": 10,
   "filtros": {
     "evaluador": null,
@@ -245,10 +245,10 @@
     ]
   },
   "uso": {
-    "consultasRegistradas": 8,
-    "busquedasRegistradas": 63,
+    "consultasRegistradas": 9,
+    "busquedasRegistradas": 64,
     "consultasConJuicios": 8,
-    "consultasSinJuicios": 0,
+    "consultasSinJuicios": 1,
     "evaluadores": 3,
     "juicios": 240,
     "juiciosPorConsultaMedia": 30,
@@ -321,6 +321,14 @@
     "primerJuicio": "2026-12-01T08:15:48.702Z",
     "ultimoJuicio": "2026-12-01T08:20:58.959Z"
   },
-  "sinJuicios": [],
+  "sinJuicios": [
+    {
+      "consulta": "film noir",
+      "indice": "rit_avanzado",
+      "veces": 1,
+      "total": 6696,
+      "ultima": "2026-12-01T08:40:57.120Z"
+    }
+  ],
   "avisos": []
 }
