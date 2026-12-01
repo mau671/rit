@@ -247,9 +247,9 @@ Mauricio González Prendas & 2024143009 \\
 % =========================================================
 \section{Introducción}
 
-Este documento describe cómo se normaliza el texto antes de indexarlo y qué efecto tiene esa decisión sobre el índice. Una consulta solo encuentra un documento si ambos se reducen a los mismos términos; por eso la normalización define qué significa que dos palabras sean ``la misma'' y condiciona tanto el tamaño del índice como la calidad de los resultados~\cite{manning2008}.
+Este documento describe cómo se normaliza el texto antes de indexarlo y qué efecto tiene esa decisión sobre el índice, dado que una consulta solo encuentra un documento cuando consulta y documento se reducen a los mismos términos. En ese marco, la normalización define qué significa que dos palabras sean ``la misma'' y condiciona tanto el tamaño del índice como la calidad de los resultados~\cite{manning2008}.
 
-Se definieron tres configuraciones de normalización (mínima, intermedia y agresiva) y se construyó con cada una un índice sobre la misma muestra de la colección. La sección~\ref{sec:politicas} explica cada política y su justificación, la sección~\ref{sec:estadisticas} presenta las estadísticas medidas y la sección~\ref{sec:estructura-binaria} describe el formato binario del archivo. Las listas de palabras vacías, sinónimos y tesauro viven en \texttt{recursos/} y las leen por igual el indexador propio y el de Elasticsearch, cuya normalización se declara con los componentes de análisis de Lucene (cada shard de un índice de Elasticsearch es un índice de Lucene); los casos de prueba compartidos están en \texttt{casos\_prueba/normalizacion.json}.
+El trabajo estudia tres configuraciones de normalización, llamadas mínima, intermedia y agresiva, y cada una produce un índice sobre la misma muestra de la colección. La sección~\ref{sec:politicas} explica cada política y su justificación, la sección~\ref{sec:estadisticas} presenta las estadísticas medidas y la sección~\ref{sec:estructura-binaria} describe el formato binario del archivo. Las listas de palabras vacías, sinónimos y tesauro viven en \texttt{recursos/} y las leen por igual el indexador propio y el de Elasticsearch, cuya normalización se declara con los componentes de análisis de Lucene porque cada shard de un índice de Elasticsearch es un índice de Lucene, mientras que los casos de prueba compartidos están en \texttt{casos\_prueba/normalizacion.json}.
 
 % =========================================================
 % SECCIÓN 2: POLÍTICAS DE NORMALIZACIÓN
@@ -257,72 +257,72 @@ Se definieron tres configuraciones de normalización (mínima, intermedia y agre
 \section{Políticas de normalización}
 \label{sec:politicas}
 
-Cada política responde a tres preguntas: qué se hace, por qué, y dónde se aplica en cada indexador. La consulta recibe exactamente la misma normalización que el documento; si no fuera así, un término buscado nunca coincidiría con el indexado. El buscador reconstruye la normalización del índice a partir de las banderas guardadas en el encabezado del archivo, de modo que una consulta contra la política mínima no se reduce como la intermedia.
+Cada política describe qué hace, por qué lo hace y en qué parte de cada indexador se aplica. La consulta recibe exactamente la misma normalización que el documento, porque de lo contrario un término buscado nunca coincidiría con el indexado. El buscador reconstruye la normalización del índice a partir de las banderas guardadas en el encabezado del archivo, de modo que una consulta contra la política mínima no se reduce como la intermedia.
 
 \subsection{Tokenización y limpieza previa (P1)}
 \textbf{Descripción.} El texto se pasa a la forma Unicode NFKC, se unifican las comillas y rayas tipográficas, y se parte en tokens con la expresión regular \texttt{<[A-Z0-9\_]+>|[\textasciicircum\textbackslash W\_]+(?:[-'\_][\textasciicircum\textbackslash W\_]+)*}. Una palabra con guion o apóstrofe interno (\textit{sci-fi}, \textit{spider-man}, \textit{o'brien}) es un solo token, y los marcadores sintéticos como \texttt{<NUM>} se conservan enteros.
 
 \textbf{Justificación.} NFKC convierte ligaduras y caracteres de ancho completo a su forma ordinaria, de modo que cadenas que se ven igual quedan con la misma representación binaria~\cite{unicode15}. Partir \textit{sci-fi} en dos tokens perdería el término que el usuario escribe, porque ninguna de las dos mitades significa lo mismo que la palabra completa.
 
-\textbf{Dónde.} Propio: \texttt{normalizador.py}, paso de limpieza y \texttt{RE\_TOKEN}. Elasticsearch: un \texttt{icu\_normalizer} con NFKC, un \emph{char filter} de mapeo para comillas y rayas, y un \texttt{PatternTokenizer} que emite cada coincidencia completa de la misma expresión (equivalente al \texttt{findall} del propio). Java y Python no dan el mismo significado a \texttt{\textbackslash w}, \texttt{\textbackslash d} ni \texttt{\textbackslash b}: en Java, sin banderas, solo reconocen ASCII y partirían \textit{josé} en dos. Por eso las expresiones se reescribieron con clases explícitas: \texttt{\textbackslash w} es \texttt{[\textbackslash p\{L\}\textbackslash p\{N\}\_]}, \texttt{\textbackslash d} es \texttt{\textbackslash p\{Nd\}} y \texttt{\textbackslash b} se sustituye por \emph{lookarounds} sobre esa misma clase.
+\textbf{Dónde.} En el propio vive en \texttt{normalizador.py}, en el paso de limpieza y en \texttt{RE\_TOKEN}, mientras que Elasticsearch lo declara con un \texttt{icu\_normalizer} con NFKC, un \emph{char filter} de mapeo para comillas y rayas, y un \texttt{PatternTokenizer} que emite cada coincidencia completa de la misma expresión, equivalente al \texttt{findall} del propio. Java y Python no dan el mismo significado a \texttt{\textbackslash w}, \texttt{\textbackslash d} ni \texttt{\textbackslash b}, dado que en Java, sin banderas, solo reconocen ASCII y partirían \textit{josé} en dos. Por esa razón las expresiones usan clases explícitas, donde \texttt{\textbackslash w} es \texttt{[\textbackslash p\{L\}\textbackslash p\{N\}\_]}, \texttt{\textbackslash d} es \texttt{\textbackslash p\{Nd\}} y \texttt{\textbackslash b} se sustituye por \emph{lookarounds} sobre esa misma clase.
 
 \subsection{Minúsculas (P2)}
-\textbf{Descripción.} Todo token alfanumérico pasa a minúsculas; los marcadores \texttt{<...>} no se tocan.
+\textbf{Descripción.} Todo token alfanumérico pasa a minúsculas, mientras que los marcadores \texttt{<...>} no se tocan.
 
-\textbf{Justificación.} \textit{Cinema}, \textit{CINEMA} y \textit{cinema} deben ser una sola entrada del diccionario; distinguirlas solo dispersaría los postings~\cite{manning2008}. El costo es que se pierde la diferencia entre un nombre propio y una palabra común (\textit{Hook} frente a \textit{hook}), pérdida que se asume porque la colección es de texto libre con capitalización irregular.
+\textbf{Justificación.} \textit{Cinema}, \textit{CINEMA} y \textit{cinema} deben ser una sola entrada del diccionario, porque distinguirlas solo dispersaría los postings~\cite{manning2008}. El costo es que se pierde la diferencia entre un nombre propio y una palabra común (\textit{Hook} frente a \textit{hook}), pérdida que se asume porque la colección es de texto libre con capitalización irregular.
 
-\textbf{Dónde.} Propio: \texttt{str.lower}. Elasticsearch: \texttt{LowerCaseFilter}.
+\textbf{Dónde.} En el propio es \texttt{str.lower}, y en Elasticsearch el filtro \texttt{LowerCaseFilter}.
 
 \subsection{Palabras vacías (P3)}
-\textbf{Descripción.} Se descartan los tokens que aparecen en \texttt{recursos/stopwords\_es.txt} o \texttt{stopwords\_en.txt} (una palabra por línea; \texttt{\#} inicia un comentario). Del inglés también se quitan las contracciones (\textit{'s, 're, 've, 'll, 'd, 'm}) y las formas \textit{n't}, de modo que \textit{it's} produce \textit{it} y este se descarta como vacía. Las dos listas se aplican a todo documento, sin importar su idioma, porque la colección mezcla español e inglés dentro de un mismo texto.
+\textbf{Descripción.} Se descartan los tokens que aparecen en \texttt{recursos/stopwords\_es.txt} o \texttt{stopwords\_en.txt} (una palabra por línea, con \texttt{\#} iniciando un comentario). Del inglés también se quitan las contracciones (\textit{'s, 're, 've, 'll, 'd, 'm}) y las formas \textit{n't}, de modo que \textit{it's} produce \textit{it} y este se descarta como vacía. Las dos listas se aplican a todo documento, sin importar su idioma, porque la colección mezcla español e inglés dentro de un mismo texto.
 
-\textbf{Justificación.} Las palabras de altísima frecuencia ocupan las listas de postings más largas y casi no discriminan entre documentos; con ponderación $tf\text{-}idf$ su peso ya es cercano a cero~\cite{salton1988}. Quitarlas reduce el índice a costa de impedir consultas que sean solo de palabras vacías, lo que en este dominio no tiene valor. Se evitaron entradas ambiguas con el dominio: por ejemplo, no se incluyó \textit{star} porque forma parte de \textit{Star Wars}.
+\textbf{Justificación.} Las palabras de altísima frecuencia ocupan las listas de postings más largas y casi no discriminan entre documentos, y con ponderación $tf\text{-}idf$ su peso ya es cercano a cero~\cite{salton1988}. Quitarlas reduce el índice a costa de impedir consultas compuestas solo de palabras vacías, un intercambio razonable porque esas consultas no tienen valor en este dominio. La lista también deja fuera las entradas ambiguas con el dominio, por ejemplo \textit{star}, que forma parte de \textit{Star Wars}.
 
-\textbf{Dónde.} Propio: \texttt{cargar\_lista\_palabras}. Elasticsearch: el filtro \texttt{stop} con la misma lista~\cite{es-stopfilter}.
+\textbf{Dónde.} En el propio la carga \texttt{cargar\_lista\_palabras}, y en Elasticsearch el filtro \texttt{stop} con la misma lista~\cite{es-stopfilter}.
 
 \subsection{Reducción morfológica (P4)}
-\textbf{Descripción.} Se aplica el algoritmo Snowball del idioma del documento. El idioma se decide contando, entre los primeros 300 tokens, cuántos están en cada lista de palabras vacías; gana el inglés solo si supera estrictamente al español, y un empate o la ausencia de votos da español. Un documento usa un único stemmer.
+\textbf{Descripción.} Se aplica el algoritmo Snowball del idioma del documento. El idioma se decide contando, entre los primeros 300 tokens, cuántos están en cada lista de palabras vacías, de modo que gana el inglés solo si supera estrictamente al español, mientras que un empate o la ausencia de votos da español. Un documento usa un único stemmer, por lo que un guion con diálogos en los dos idiomas se reduce completo con el stemmer del idioma dominante.
 
-\textbf{Justificación.} La reducción unifica formas flexivas (\textit{movies}, \textit{movie}) y mejora la cobertura, pero es una heurística: Porter muestra que se trata de quitar sufijos con reglas, no de hallar la forma de diccionario~\cite{porter1980,porter2001}. Por eso en este documento se habla de \textbf{stemming}, no de lematización. Los resultados empíricos de Harman muestran que reducir sufijos no mejora de forma consistente la recuperación en colecciones pequeñas~\cite{harman1991}, así que la política mínima se conserva como línea base para medir el efecto real sobre esta colección.
+\textbf{Justificación.} La reducción unifica formas flexivas (\textit{movies}, \textit{movie}) y mejora la cobertura, pero es una heurística, ya que Porter muestra que se trata de quitar sufijos con reglas y no de hallar la forma de diccionario~\cite{porter1980,porter2001}. Por eso en este documento se habla de \textbf{stemming}, no de lematización. Los resultados empíricos de Harman muestran que reducir sufijos no mejora de forma consistente la recuperación en colecciones pequeñas~\cite{harman1991}, así que la política mínima se conserva como línea base para medir el efecto real sobre esta colección.
 
-\textbf{Dónde.} Propio: \texttt{snowballstemmer} con memoria de las raíces ya calculadas. Elasticsearch: el filtro \texttt{snowball} (\texttt{SnowballFilter}) con el mismo idioma; otros stemmers, como \texttt{PorterStemFilter}, no son equivalentes y no deben usarse.
+\textbf{Dónde.} En el propio lo aporta la biblioteca \texttt{snowballstemmer} con memoria de las raíces ya calculadas, y en Elasticsearch el filtro \texttt{snowball} (\texttt{SnowballFilter}) con el mismo idioma, mientras que otros stemmers, como \texttt{PorterStemFilter}, no son equivalentes y no deben usarse.
 
 \subsection{Tildes y la letra eñe (P5)}
-\textbf{Descripción.} En la política agresiva se pliegan las tildes y diéresis (\textit{película} $\to$ \textit{pelicula}), pero la \textit{ñ} se conserva: \textit{año} y \textit{ano} siguen siendo distintas.
+\textbf{Descripción.} En la política agresiva se pliegan las tildes y diéresis (\textit{película} $\to$ \textit{pelicula}), pero la \textit{ñ} se conserva, de modo que \textit{año} y \textit{ano} siguen siendo distintas.
 
-\textbf{Justificación.} Quien busca sin tildes debe encontrar texto con tildes. En cambio \textit{año}/\textit{ano} son palabras distintas y colapsarlas crea ruido real. Plegar solo las tildes de las vocales es la excepción que evita ese error.
+\textbf{Justificación.} Quien busca sin tildes debe encontrar texto con tildes, mientras que \textit{año} y \textit{ano} son palabras distintas y colapsarlas crea ruido real, por lo que plegar solo las tildes de las vocales es la excepción que evita ese error.
 
-\textbf{Dónde.} Propio: \texttt{remover\_diacriticos}. Elasticsearch: un \texttt{icu\_transform} entre dos \texttt{PatternReplaceCharFilter} que protegen y restauran la \textit{ñ}; \texttt{ASCIIFoldingFilter} no sirve tal cual porque también convierte \textit{ñ} en \textit{n}.
+\textbf{Dónde.} En el propio lo hace \texttt{remover\_diacriticos}, y en Elasticsearch lo declara un \texttt{icu\_transform} entre dos \texttt{PatternReplaceCharFilter} que protegen y restauran la \textit{ñ}, dado que \texttt{ASCIIFoldingFilter} no sirve tal cual porque también convierte \textit{ñ} en \textit{n}.
 
 \subsection{Fechas (P6)}
 \textbf{Descripción.} En la política agresiva, cada fecha completa (\texttt{25/12/1977}, \texttt{1977-12-25}, \textit{25 de diciembre de 1977}, \textit{December 25, 1977}) se sustituye por \texttt{<FECHA>}. Un año suelto entre 1888 y 2099 se sustituye por \texttt{<ANIO\_aaaa>}, de modo que el año de estreno sigue siendo buscable.
 
-\textbf{Justificación.} Una fecha completa casi nunca se busca tal cual, pero ocupa un término distinto por cada día del calendario; el año sí es una consulta frecuente (\textit{1994}). El rango 1888--2099 acota los años plausibles para una obra audiovisual y evita convertir en año cualquier número de cuatro cifras.
+\textbf{Justificación.} Una fecha completa casi nunca se busca tal cual, pero ocupa un término distinto por cada día del calendario, mientras que el año sí es una consulta frecuente (\textit{1994}). El rango 1888--2099 acota los años plausibles para una obra audiovisual y evita convertir en año cualquier número de cuatro cifras.
 
-\textbf{Dónde.} Propio: \texttt{RE\_FECHA\_TEXTUAL} y las expresiones numéricas. Elasticsearch: \texttt{PatternReplaceCharFilter} con las mismas expresiones.
+\textbf{Dónde.} En el propio viven \texttt{RE\_FECHA\_TEXTUAL} y las expresiones numéricas, y en Elasticsearch un \texttt{PatternReplaceCharFilter} con las mismas expresiones.
 
 \subsection{Números (P7)}
-\textbf{Descripción.} Un número (\texttt{\textbackslash d+([.,]\textbackslash d+)?}) se puede conservar, descartar o reemplazar por \texttt{<NUM>}; la política agresiva usa \texttt{<NUM>}. Los años y las fechas ya se trataron en P6 y no llegan a este paso.
+\textbf{Descripción.} Un número (\texttt{\textbackslash d+([.,]\textbackslash d+)?}) se puede conservar, descartar o reemplazar por \texttt{<NUM>}, y la política agresiva usa \texttt{<NUM>}. Las fechas y los años los captura P6, de modo que no llegan a este paso.
 
-\textbf{Justificación.} Los números de la colección (duraciones, puntajes, minutos, versiones) casi no sirven como consulta, pero llenan el vocabulario con términos únicos. Con \texttt{<NUM>} se conserva la información de que hubo un número sin pagar un término por cada valor.
+\textbf{Justificación.} Los números de la colección (duraciones, puntajes, minutos, versiones) casi no sirven como consulta, pero llenan el vocabulario con términos únicos. Con \texttt{<NUM>} se conserva la información de que hubo un número sin pagar un término por cada valor, aunque la contrapartida es que el valor exacto deja de ser recuperable, de modo que una obra como \textit{Ocean's 11} solo conserva \textit{ocean} y \texttt{<NUM>} bajo la política agresiva.
 
-\textbf{Dónde.} Propio: \texttt{RE\_NUMERO}. Elasticsearch: \texttt{PatternReplaceCharFilter}.
+\textbf{Dónde.} En el propio lo captura \texttt{RE\_NUMERO}, y en Elasticsearch un \texttt{PatternReplaceCharFilter}.
 
 \subsection{Sinónimos y tesauro (P8)}
-\textbf{Descripción.} Dos archivos con el mismo formato (\texttt{variante, variante => descriptor}) llevan variantes a un solo descriptor. \texttt{sinonimos.txt} cubre equivalencias de obras, formatos y técnica (\textit{película, movie, cine, filme} $\to$ \texttt{film}; \textit{guion, script} $\to$ \texttt{screenplay}; \textit{soundtrack, ost} $\to$ \texttt{banda\_sonora}). \texttt{tesauro.txt} cubre oficios y créditos (\textit{director, cineasta, filmmaker} $\to$ \texttt{realizador}; \textit{actor, actriz, intérprete} $\to$ \texttt{interprete}). Solo se mapean tokens sueltos y, si una variante está en ambos archivos, gana el tesauro. Los descriptores se reducen con el stemmer de su propio idioma, para que \texttt{film} y \texttt{realizador} den el mismo término en cualquier documento.
+\textbf{Descripción.} Dos archivos con el mismo formato (\texttt{variante, variante => descriptor}) llevan variantes a un solo descriptor. \texttt{sinonimos.txt} cubre equivalencias de obras, formatos y técnica (\textit{película, movie, cine, filme} $\to$ \texttt{film}, \textit{guion, script} $\to$ \texttt{screenplay}, y \textit{soundtrack, ost} $\to$ \texttt{banda\_sonora}). \texttt{tesauro.txt} cubre oficios y créditos (\textit{director, cineasta, filmmaker} $\to$ \texttt{realizador}, y \textit{actor, actriz, intérprete} $\to$ \texttt{interprete}). Solo se mapean tokens sueltos, de modo que no existen reglas para frases como \textit{banda sonora} $\to$ \texttt{banda\_sonora}, porque el tokenizador ya separó las palabras, y si una variante está en ambos archivos, gana el tesauro. Los descriptores se reducen con el stemmer de su propio idioma, para que \texttt{film} y \texttt{realizador} den el mismo término en cualquier documento.
 
-\textbf{Justificación.} Un tesauro es un vocabulario controlado: un descriptor preferido y términos no preferidos que remiten a él~\cite{iso25964}. Aplicarlo al indexar y al consultar permite que una consulta en español encuentre un documento en inglés. Los resultados de expansión léxica con WordNet fueron pobres cuando se aplicó a ciegas~\cite{voorhees1994}; por eso las listas son cortas, escritas a mano y solo incluyen variantes que significan lo mismo en el dominio. Se excluyeron las ambiguas: \textit{star} (Star Wars), \textit{score} (puntaje), \textit{short}, \textit{feature}, \textit{editor}, \textit{composer} y \textit{protagonista}.
+\textbf{Justificación.} Un tesauro es un vocabulario controlado, con un descriptor preferido y términos no preferidos que remiten a él~\cite{iso25964}, y aplicarlo al indexar y al consultar permite que una consulta en español encuentre un documento en inglés. Los resultados de expansión léxica con WordNet son pobres cuando se aplica a ciegas~\cite{voorhees1994}, por lo que las listas son cortas, escritas a mano y solo incluyen variantes que significan lo mismo en el dominio. Las variantes ambiguas quedan fuera, como \textit{star}, que forma parte de \textit{Star Wars}, o \textit{score}, que aquí es un puntaje, junto con \textit{short}, \textit{feature}, \textit{editor}, \textit{composer} y \textit{protagonista}.
 
-\textbf{Dónde.} Propio: \texttt{cargar\_sinonimos}. Elasticsearch: el filtro \texttt{synonym} con las reglas \texttt{variante => descriptor} de ambos archivos; una regla con flecha reemplaza la variante en vez de expandirla con todos sus sinónimos. Como el propio busca cada variante también en su forma sin tildes, las reglas agregan además las formas con tilde de cada variante. Las raíces fijas de los descriptores las calcula el normalizador del propio y Lucene las aplica con un \texttt{stemmer\_override} (\texttt{elasticsearch/recursos/raices\_fijas.txt}), mientras un \texttt{keyword\_marker} mantiene los marcadores \texttt{<...>} fuera del stemmer.
+\textbf{Dónde.} En el propio las carga \texttt{cargar\_sinonimos}, y en Elasticsearch las aplica el filtro \texttt{synonym} con las reglas \texttt{variante => descriptor} de ambos archivos, donde una regla con flecha reemplaza la variante en vez de expandirla con todos sus sinónimos. Como el propio busca cada variante también en su forma sin tildes, las reglas incluyen las formas con tilde de cada variante. Las raíces fijas de los descriptores las calcula el normalizador del propio y Lucene las aplica con un \texttt{stemmer\_override} (\texttt{elasticsearch/recursos/raices\_fijas.txt}), mientras que un \texttt{keyword\_marker} mantiene los marcadores \texttt{<...>} fuera del stemmer.
 
 \subsection{Nombres propios (P9)}
-\textbf{Descripción.} No se hace reconocimiento de entidades. Un nombre propio recibe el mismo trato que cualquier otro token: minúsculas, tildes (según la política) y, con stemming, reducción. \textit{George Lucas} produce \texttt{georg luca}.
+\textbf{Descripción.} Un nombre propio recibe el mismo trato que cualquier otro token, es decir, minúsculas, plegado de tildes según la política y reducción con el stemmer cuando este está activo, de modo que \textit{George Lucas} produce \texttt{georg luca} y no existe un paso de reconocimiento de entidades.
 
-\textbf{Justificación.} El reconocimiento de entidades nombradas es una tarea con sus propios modelos y su propia evaluación~\cite{nadeau2007}, que excede el alcance del proyecto. Como la consulta pasa por la misma reducción, \textit{George Lucas} sigue encontrando \textit{George Lucas}; lo que se pierde es distinguir entre un apellido y una palabra común, y que el stemmer puede unir nombres distintos con la misma raíz.
+\textbf{Justificación.} El reconocimiento de entidades nombradas es una tarea con sus propios modelos y su propia evaluación~\cite{nadeau2007}, que excede el alcance del proyecto. Como la consulta pasa por la misma reducción, \textit{George Lucas} sigue encontrando \textit{George Lucas}, y lo que se pierde es la distinción entre un apellido y una palabra común, junto con el hecho de que el stemmer puede unir nombres distintos con la misma raíz.
 
 \subsection{Las tres configuraciones}
 
-La Tabla~\ref{tab:politicas} resume qué activa cada configuración. Cada una es un archivo \texttt{.conf} en \texttt{configuraciones/}.
+La Tabla~\ref{tab:politicas} cataloga los pasos que activa cada configuración, y cada una vive como un archivo \texttt{.conf} en \texttt{configuraciones/}.
 
 \begin{table}[htbp]
   \centering
@@ -347,24 +347,20 @@ La Tabla~\ref{tab:politicas} resume qué activa cada configuración. Cada una es
   \end{tabular*}
 \end{table}
 
-\textbf{Mínima.} Ventaja: es la línea base, no pierde ninguna palabra y cualquier consulta literal funciona. Desventaja: el vocabulario es el más grande y las palabras vacías llenan las listas de postings.
+\textbf{Mínima.} Es la línea base del estudio, porque no descarta ninguna palabra y cualquier consulta literal funciona, a cambio de producir el vocabulario más grande y de llenar las listas de postings con palabras vacías.
 
-\textbf{Intermedia.} Ventaja: reduce el vocabulario y el archivo sin alterar el significado de las palabras. Desventaja: el stemming une palabras que no deberían unirse y una consulta sin tildes no encuentra texto con tildes.
+\textbf{Intermedia.} Reduce el vocabulario y el tamaño del archivo sin alterar el significado de las palabras, aunque el stemming une palabras que no deberían unirse y una consulta escrita sin tildes no encuentra texto con tildes.
 
-\textbf{Agresiva.} Ventaja: mayor reducción y tolera consultas sin tildes y en otro idioma gracias al tesauro. Desventaja: pierde la fecha y los valores numéricos exactos (incluido el año cuando forma parte de una fecha completa), y cada regla del tesauro es una decisión editorial que puede equivocarse.
-
-\subsection{Limitaciones}
-\begin{itemize}
-  \item Un documento usa un solo stemmer; un guion con diálogos en los dos idiomas se reduce con el del idioma dominante.
-  \item Las reglas de sinónimos son de un solo token: no hay frases como \textit{banda sonora} $\to$ \texttt{banda\_sonora}, porque el tokenizador ya separó las palabras.
-  \item Los nombres propios no se detectan, y el stemmer puede reducirlos.
-  \item Un número se pierde en la política agresiva; \textit{Ocean's 11} solo conserva \textit{ocean} y \texttt{<NUM>}.
-\end{itemize}
+\textbf{Agresiva.} Logra la mayor reducción y tolera consultas sin tildes y en otro idioma gracias al tesauro, con el costo de perder la fecha y los valores numéricos exactos, incluido el año cuando forma parte de una fecha completa, y de que cada regla del tesauro sea una decisión editorial que puede equivocarse.
 
 \subsection{Casos de prueba compartidos}
-El archivo \texttt{casos\_prueba/normalizacion.json} contiene 28 casos ``texto $\to$ tokens esperados'', cada uno con el resultado esperado para las tres políticas, agrupados por tema (tokenización, palabras vacías, fechas, tesauro, tildes, stemming, nombres, números, casos de borde e integración). Cualquiera de los dos indexadores debe producir exactamente esos tokens. El propio los verifica con \texttt{uv run python scripts/verificar\_casos.py}; Elasticsearch se verifica en sentido inverso: \texttt{elasticsearch/herramientas/generar\_casos.py} corre el normalizador del propio sobre los textos de prueba y una muestra de la colección para escribir los tokens esperados (y las raíces fijas de los términos canónicos), y \texttt{node src/cli.js verificar} los compara contra lo que produce el \emph{analyzer} de cada política. La heurística de detección de idioma se probó aparte contra la del propio sobre 59 documentos sintéticos en las tres políticas y coincidió en las 177 decisiones; \texttt{verificar} la repite con documentos reales de la colección.
+El archivo \texttt{casos\_prueba/normalizacion.json} contiene 28 casos ``texto $\to$ tokens esperados'', cada uno con el resultado esperado para las tres políticas, agrupados por tema (tokenización, palabras vacías, fechas, tesauro, tildes, stemming, nombres, números, casos de borde e integración). Cualquiera de los dos indexadores debe producir exactamente esos tokens, y el propio los verifica con \texttt{uv run python scripts/verificar\_casos.py}. Elasticsearch se verifica en sentido inverso, porque \texttt{elasticsearch/herramientas/generar\_casos.py} corre el normalizador del propio sobre los textos de prueba y una muestra de la colección para escribir los tokens esperados junto con las raíces fijas de los términos canónicos, y \texttt{node src/cli.js verificar} los compara contra lo que produce el \emph{analyzer} de cada política. La heurística de detección de idioma de Elasticsearch se valida aparte contra la del propio sobre 59 documentos sintéticos en las tres políticas y coincide en las 177 decisiones, mientras que \texttt{verificar} la repite con documentos reales de la colección.
 
-El contrato de pasos y su orden es fijo y lo cumplen las dos implementaciones: limpieza Unicode; fechas y números (solo si la política los normaliza); tokenización; minúsculas; plegado de tildes; clíticos del inglés (junto con las palabras vacías); decisión del idioma; y, por cada token, descarte por longitud (solo se conservan los de dos a cincuenta caracteres; los marcadores \texttt{<...>} no se miden), palabras vacías, reemplazo por el descriptor y reducción con Snowball. \texttt{recursos/} es la única fuente de las listas y su formato es deliberadamente estándar: una palabra por línea con \texttt{\#} para comentarios en las vacías, y reglas \texttt{variante, variante => descriptor} de formato Solr en los sinónimos y el tesauro, que Lucene lee con su \texttt{SolrSynonymParser}. Si una lista cambia, cambia para los dos indexadores y los índices deben reconstruirse.
+El contrato de pasos y su orden es fijo y lo cumplen las dos implementaciones, con limpieza Unicode, fechas y números (solo si la política los normaliza), tokenización, minúsculas, plegado de tildes, clíticos del inglés junto con las palabras vacías, decisión del idioma y, por cada token, descarte por longitud (solo se conservan los de dos a cincuenta caracteres, sin medir los marcadores \texttt{<...>}), palabras vacías, reemplazo por el descriptor y reducción con Snowball. La carpeta \texttt{recursos/} es la única fuente de las listas y su formato es deliberadamente estándar, con una palabra por línea y \texttt{\#} para comentarios en las vacías, y reglas \texttt{variante, variante => descriptor} de formato Solr en los sinónimos y el tesauro, que Lucene lee con su \texttt{SolrSynonymParser}. Si una lista cambia, cambia para los dos indexadores y los índices deben reconstruirse.
+
+\subsection{Ampliaciones posibles}
+
+Las condiciones de operación descritas dejan claras las ampliaciones naturales del mecanismo. Reglas de sinónimos para frases de varios tokens llevarían \textit{banda sonora} al descriptor completo, a condición de reconocer la frase antes de que el tokenizador la separe, y un paso de reconocimiento de entidades nombradas evitaría que el stemmer reduzca los nombres propios o los una con palabras comunes. Un índice con un campo por idioma aplicaría el stemmer correcto a los guiones que mezclan español e inglés, y un catálogo de marcadores por rango recuperaría parte del valor numérico que la política agresiva condensa en \texttt{<NUM>}.
 
 % =========================================================
 % SECCIÓN 3: ESTADÍSTICAS
@@ -372,22 +368,24 @@ El contrato de pasos y su orden es fijo y lo cumplen las dos implementaciones: l
 \section{Estadísticas y evaluación de rendimiento de los índices}
 \label{sec:estadisticas}
 
-Las cifras de esta sección salen de scripts, no de valores escritos a mano: \texttt{scripts/estadisticas\_indices.py} lee los archivos \texttt{.idx} y genera las tablas de \texttt{tablas/} y los datos de \texttt{datos/}, que este documento incluye. Así, al reconstruir los índices solo hay que recompilar el informe. Cada índice guarda una huella de su normalización; si una política o una lista de \texttt{recursos/} cambió después de medir, el documento muestra el aviso de cifras desactualizadas.
+Las cifras de esta sección salen de scripts y no de valores escritos a mano, porque \texttt{scripts/estadisticas\_indices.py} lee los archivos \texttt{.idx} y genera las tablas de \texttt{tablas/} junto con los datos de \texttt{datos/}, que este documento incluye, de modo que al reconstruir los índices solo hace falta recompilar el informe. Cada índice guarda una huella de su normalización, y si una política o una lista de \texttt{recursos/} cambia después de medir, el documento muestra el aviso de cifras desactualizadas.
 
 \IfFileExists{tablas/vigencia.tex}{\input{tablas/vigencia.tex}\AvisoCifras}{}
 
-Las tres configuraciones se construyeron sobre los mismos 10 000 primeros documentos de la colección, con el procedimiento de evaluación automatizado:
+Las tres configuraciones se construyen sobre los mismos 10 000 primeros documentos de la colección, con el procedimiento de evaluación automatizado:
 \begin{lstlisting}[language=bash, caption={Ejecución comparativa de las tres políticas de indexación.}]
 uv run indexador benchmark --limite 10000
 \end{lstlisting}
-La memoria de cada política se mide con la marca de agua alta del proceso (\texttt{VmHWM}), que se reinicia antes de cada ejecución; de lo contrario la segunda y la tercera política heredarían el pico de la primera.
+La memoria de cada política se mide con la marca de agua alta del proceso (\texttt{VmHWM}), que se reinicia antes de cada ejecución, porque de lo contrario la segunda y la tercera política heredarían el pico de la primera.
 
 \subsection{Métricas de los tres índices}
+
+La Tabla~\ref{tab:benchmark-indices} reúne las métricas medidas de los tres índices sobre la misma muestra.
 
 \begin{table}[htbp]
   \centering
   \footnotesize
-  \caption{Comparativa cuantitativa de los tres índices (10 000 documentos).}
+  \caption{Métricas medidas de los tres índices (10 000 documentos).}
   \label{tab:benchmark-indices}
   \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
     \toprule
@@ -398,33 +396,11 @@ La memoria de cada política se mide con la marca de agua alta del proceso (\tex
   \end{tabular*}
 \end{table}
 
-La Tabla~\ref{tab:reducciones} muestra cuánto reduce cada política frente a la mínima.
-
-\begin{table}[htbp]
-  \centering
-  \footnotesize
-  \caption{Reducción porcentual frente a la política mínima.}
-  \label{tab:reducciones}
-  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
-    \toprule
-    \textbf{Política} & \textbf{Vocabulario} & \textbf{Postings} & \textbf{Tamaño} & \textbf{Tokens} \\
-    \midrule
-    \filas{tablas/reducciones.tex}
-    \bottomrule
-  \end{tabular*}
-\end{table}
-
-Lo que muestran las tablas:
-\begin{itemize}
-  \item \textbf{Las palabras vacías y el stemming dan casi toda la reducción.} Pasar de la política mínima a la intermedia es el salto grande en vocabulario, postings y tamaño; la agresiva solo añade una mejora pequeña por encima de eso.
-  \item \textbf{Los tokens bajan mucho más que los postings.} Las palabras vacías son muy repetidas pero ocupan pocos postings (uno por documento), así que quitarlas reduce el total de tokens más de lo que reduce el tamaño del archivo.
-  \item \textbf{El tiempo de indexación sube con la normalización.} Cada paso adicional (stemming, tesauro) cuesta tiempo por token; el índice más pequeño es el más lento de construir.
-  \item \textbf{La memoria se mantiene estable} alrededor de la misma cifra en las tres políticas, porque el particionamiento de SPIMI se decide comparando la memoria residente real contra el límite del archivo de configuración y no el número de documentos.
-\end{itemize}
+Pasar de la política mínima a la intermedia concentra casi toda la reducción, con un 24,5\,\% menos de vocabulario, un 23,6\,\% menos de postings y un 23,8\,\% menos de tamaño de archivo, mientras que la agresiva solo añade unos cinco puntos de reducción de vocabulario y unos dos de tamaño por encima de eso. Los tokens caen mucho más que los postings, con una reducción cercana al 39\,\% (38,9\,\% con la intermedia y 38,7\,\% con la agresiva), porque las palabras vacías se repiten muchísimo pero ocupan un solo posting por documento, de modo que quitarlas recorta el total de tokens mucho más de lo que achica el archivo. A cambio, cada paso adicional cuesta tiempo por token, ya sea el stemmer o el tesauro, por lo que el índice más pequeño es también el más lento de construir, con 170,94 s para la mínima, 221,01 s para la intermedia y 398,27 s para la agresiva. La memoria, en cambio, se mantiene estable entre 279 y 303 MB en las tres políticas, porque el particionamiento de SPIMI se decide comparando la memoria residente real contra el límite del archivo de configuración y no un número fijo de documentos.
 
 \subsection{Distribución de los términos}
 
-\textbf{Ley de Zipf.} La frecuencia de un término es aproximadamente inversamente proporcional a su rango~\cite{manning2008}. Se ajustó una recta a $\log f$ frente a $\log r$ en el rango \IfFileExists{tablas/zipf_rango.tex}{\input{tablas/zipf_rango.tex}\ZipfRango}{--}, que excluye la cabeza (dominada por palabras vacías) y la cola (dominada por términos únicos). \textbf{Ley de Heaps.} El vocabulario crece con el número de tokens como $V = K\,T^{\beta}$; los parámetros se ajustaron con la misma colección. La Tabla~\ref{tab:ajustes} resume ambos ajustes.
+\textbf{Ley de Zipf.} La frecuencia de un término es aproximadamente inversamente proporcional a su rango~\cite{manning2008}, y el ajuste de una recta a $\log f$ frente a $\log r$ usa el rango \IfFileExists{tablas/zipf_rango.tex}{\input{tablas/zipf_rango.tex}\ZipfRango}{--}, que excluye la cabeza dominada por palabras vacías y la cola dominada por términos únicos. \textbf{Ley de Heaps.} El vocabulario crece con el número de tokens como $V = K\,T^{\beta}$, con $K$ y $\beta$ estimados sobre la misma colección, y la Tabla~\ref{tab:ajustes} reúne los parámetros de ambas leyes.
 
 \begin{table}[htbp]
   \centering
@@ -470,7 +446,7 @@ Lo que muestran las tablas:
 \end{figure}
 }{}
 
-\textbf{Frecuencia de documento.} La Tabla~\ref{tab:topdf} lista los diez términos que aparecen en más documentos. En la política mínima son palabras vacías; en las otras dos son palabras de contenido muy generales (\textit{one}, \textit{new}, \textit{first}), y con la agresiva aparece \texttt{<NUM>}, que condensa todos los números en un solo término.
+\textbf{Frecuencia de documento.} La Tabla~\ref{tab:topdf} lista los diez términos que aparecen en más documentos. En la política mínima son palabras vacías, mientras que en las otras dos son palabras de contenido muy generales (\textit{one}, \textit{new}, \textit{first}), y con la agresiva aparece \texttt{<NUM>}, que condensa todos los números en un solo término.
 
 \begin{table}[htbp]
   \centering
@@ -502,7 +478,7 @@ Lo que muestran las tablas:
 \end{figure}
 }{}
 
-Más de la mitad del vocabulario tiene $df=1$ (Tabla~\ref{tab:benchmark-indices}). Esos términos (erratas, nombres propios raros, identificadores) casi nunca se buscan y alargan el diccionario; una política que los eliminara tendría que decidir cuáles son ruido, algo que no se hizo.
+Más de la mitad del vocabulario tiene $df=1$ (Tabla~\ref{tab:benchmark-indices}), y esos términos, que son erratas, nombres propios raros o identificadores, casi nunca se buscan y alargan el diccionario. Una política que los eliminara tendría que decidir cuáles son ruido, y ese juicio editorial queda fuera del alcance de las tres configuraciones.
 
 \subsection{Tamaño por sección del archivo}
 
@@ -524,21 +500,7 @@ La Tabla~\ref{tab:secciones} desglosa el archivo binario (estructura en la secci
 
 \subsection{Consultas bajo cada política}
 
-La Tabla~\ref{tab:consultas} cuenta los documentos que devuelve cada política para consultas de tipos distintos, y la Tabla~\ref{tab:consultas-tokens} muestra en qué términos se convirtió cada una.
-
-\begin{table}[htbp]
-  \centering
-  \footnotesize
-  \caption{Documentos que contienen al menos un término de la consulta.}
-  \label{tab:consultas}
-  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
-    \toprule
-    \textbf{Consulta} & \textbf{Mínima} & \textbf{Intermedia} & \textbf{Agresiva} \\
-    \midrule
-    \filas{tablas/consultas.tex}
-    \bottomrule
-  \end{tabular*}
-\end{table}
+La evaluación corre doce consultas de tipos distintos, desde términos sueltos de obra y oficio hasta un nombre propio, un año y frases de dos palabras, y la Tabla~\ref{tab:consultas-tokens} muestra en qué términos se convierte cada una bajo cada política.
 
 \begin{table}[htbp]
   \centering
@@ -554,42 +516,29 @@ La Tabla~\ref{tab:consultas} cuenta los documentos que devuelve cada política p
   \end{tabular*}
 \end{table}
 
-Estas cifras cuentan documentos que contienen \emph{algún} término de la consulta, no resultados relevantes: miden cobertura, no precisión, y no hay juicios de relevancia con los que medir esta última. Aun así se ven efectos claros. Con la agresiva, \textit{película} y \textit{movie} se unifican en \texttt{film} y devuelven el mismo conjunto en ambos idiomas; \textit{director} y \textit{cineasta} también convergen. En cambio \textit{Star Wars} devuelve muchos más documentos con la intermedia que con la mínima porque el stemmer une \textit{star} y \textit{stars}, y la consulta de un año (\textit{1994}) se vuelve \texttt{<ANIO\_1994>}, pero con la agresiva baja de 939 a 919 documentos: un año que aparece dentro de una fecha completa se reemplaza junto con ella por \texttt{<FECHA>} y deja de ser buscable.
+Los conteos miden cobertura y no precisión, porque cuentan los documentos que contienen \emph{algún} término de la consulta y no resultados relevantes, y no existen juicios de relevancia con los que medir esta última. Aun así los efectos son claros. Con la política agresiva el tesauro hace converger las consultas equivalentes, de modo que \textit{película} y \textit{movie} se reducen a \texttt{film} y devuelven el mismo conjunto de $6\,662$ documentos, \textit{director} y \textit{cineasta} se reducen a \texttt{realiz} y comparten $6\,068$, \textit{guion} y \textit{screenplay} comparten $3\,126$ y \textit{soundtrack} llega a 711 documentos a través de \texttt{banda\_sonor}. Sin ese mapeo cada variante es un término distinto, y en la política mínima \textit{película} encuentra 711 documentos frente a los $3\,875$ de \textit{movie}, \textit{director} $3\,863$ frente a los 123 de \textit{cineasta}, \textit{guion} 319 frente a los $1\,264$ de \textit{screenplay} y \textit{soundtrack} 623, mientras que la intermedia, que solo añade palabras vacías y stemming, queda a medio camino con 756, $4\,465$, $4\,146$, 311, 351, $1\,392$ y 691.
+
+El stemming produce saltos parecidos sin intervenir el tesauro, porque \textit{Star Wars} pasa de $3\,049$ documentos en la mínima a $4\,946$ en la intermedia al unir \textit{star} con \textit{stars}, mientras que \textit{anime} crece de $2\,936$ a $5\,192$ y \textit{science fiction} de $2\,115$ a $2\,558$, y con la agresiva \textit{Star Wars} queda en $4\,840$ y \textit{anime} en $5\,204$, en tanto que \textit{science fiction} se mantiene en $2\,558$ porque su reducción es la misma en ambas políticas. El nombre propio \textit{Quentin Tarantino} devuelve 280 documentos con la mínima y 234 con las dos políticas con stemming, y el año \textit{1994} pasa de 934 en la mínima y 939 en la intermedia a 919 con la agresiva, donde la consulta se convierte en \texttt{<ANIO\_1994>} y un año que aparece dentro de una fecha completa se reemplaza junto con ella por \texttt{<FECHA>} y deja de ser buscable.
 
 \subsection{Comparación entre el indexador propio y Elasticsearch}
 
-La segunda implementación del índice, autorizada por el profesor, usa Elasticsearch 8.15 en lugar de Lucene directo: cada shard de un índice de Elasticsearch es un índice de Lucene y el análisis de texto lo hacen las mismas clases, de modo que la comparación sigue siendo contra Lucene, ahora envuelto en un servicio con su JVM, su API y sus estructuras por documento. El programa de Node.js que vive en \texttt{elasticsearch/} no normaliza nada: lee la misma colección, decide el idioma de cada documento (un \emph{analyzer} no puede elegir stemmer según el documento) y envía el texto por \emph{bulk}; toda la normalización la declara un \emph{analyzer} por política construido con los componentes de Lucene y las mismas listas de \texttt{recursos/}. El índice se crea con un shard y sin réplicas, de modo que quede exactamente un índice de Lucene que comparar con el archivo \texttt{.idx} monolítico; como el propio, guarda el texto sin posiciones (\texttt{index\_options = freqs}) y sin copia del contenido (\texttt{\_source} excluye los campos analizados). Elasticsearch, además, eliminó la similitud TF/IDF clásica en su versión 7 (hoy usa BM25 por defecto), así que el modelo vectorial se declaró como una similitud programada en Painless con la misma fórmula del propio, y la norma coseno se calculó aparte y se guardó en un campo \texttt{norma} que la consulta divide al final. La detección de idioma clasificó 1095 documentos de la muestra en español y 8905 en inglés (1097 y 8903 con la política agresiva).
+La segunda implementación del índice, autorizada por el profesor, usa Elasticsearch 8.15 en lugar de Lucene directo, y cada shard de un índice de Elasticsearch es un índice de Lucene cuyo análisis de texto hacen las mismas clases, de modo que la comparación sigue siendo contra Lucene, aunque envuelto en un servicio con su JVM, su API y sus estructuras por documento. El programa de Node.js que vive en \texttt{elasticsearch/} no normaliza nada, sino que lee la misma colección, decide el idioma de cada documento (un \emph{analyzer} no puede elegir stemmer según el documento) y envía el texto por \emph{bulk}, mientras que toda la normalización la declara un \emph{analyzer} por política construido con los componentes de Lucene y las mismas listas de \texttt{recursos/}. El índice se crea con un shard y sin réplicas, de modo que quede exactamente un índice de Lucene que comparar con el archivo \texttt{.idx} monolítico, e igual que el propio guarda el texto sin posiciones (\texttt{index\_options = freqs}) y sin copia del contenido (\texttt{\_source} excluye los campos analizados). Elasticsearch eliminó la similitud TF/IDF clásica en su versión 7 y su similitud por defecto es BM25, por lo que el modelo vectorial se declara como una similitud programada en Painless con la misma fórmula del propio, y la norma coseno se calcula aparte y se guarda en un campo \texttt{norma} que la consulta divide al final. La detección de idioma clasifica 1095 documentos de la muestra en español y 8905 en inglés (1097 y 8903 con la política agresiva).
 
-Las cifras de la Tabla~\ref{tab:comparativo} salen de dos artefactos medidos por separado con el mismo límite de documentos y en la misma máquina: \texttt{propio/salida/benchmark\_indices.json}, que produce \texttt{uv run indexador benchmark}, y \texttt{elasticsearch/salida/benchmark\_elasticsearch.json}, que produce \texttt{npm run benchmark}. Los lee \texttt{scripts/comparativo\_es.py} y escribe las filas de la tabla, sin nada escrito a mano; la única corrección es la del tamaño de las políticas intermedia y agresiva, que esa corrida capturó a mitad de una fusión de segmentos, y quedó reemplazado por una instantánea del índice ya reposado, documentada en el campo \texttt{tamano\_nota} del propio JSON.
+Las cifras de esta comparación provienen de dos artefactos medidos por separado con el mismo límite de documentos y en la misma máquina, \texttt{propio/salida/benchmark\_indices.json}, que produce \texttt{uv run indexador benchmark}, y \texttt{elasticsearch/salida/benchmark\_elasticsearch.json}, que produce \texttt{npm run benchmark}. El campo \texttt{tamano\_nota} de ese JSON documenta que el tamaño neto de las políticas intermedia y agresiva corresponde a una instantánea del índice ya reposado, ya que la lectura directa del \emph{store} durante la corrida capta la fusión de segmentos a mitad de camino.
 
-\begin{table}[htbp]
-  \centering
-  \footnotesize
-  \caption{Indexador propio frente a Elasticsearch sobre la misma muestra de 10 000 documentos.}
-  \label{tab:comparativo}
-  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
-    \toprule
-    \textbf{Métrica} & \textbf{Propio} & \textbf{Elasticsearch} & \textbf{ES/propio} \\
-    \midrule
-    \filas{tablas/comparativo.tex}
-    \bottomrule
-  \end{tabular*}
-\end{table}
+Los dos indexadores normalizan de forma equivalente, porque el número de tokens indexados es idéntico en las tres políticas ($52\,853\,741$, $32\,302\,963$ y $32\,378\,326$), y con la política mínima, que no reduce nada, también lo son el vocabulario y los postings, con $519\,119$ términos y $12\,119\,321$ postings en las dos implementaciones. Con la intermedia y la agresiva el vocabulario queda en $391\,981$ y $368\,767$ términos en Elasticsearch frente a los $391\,901$ y $367\,874$ del propio, y los postings en $9\,257\,278$ y $9\,071\,429$ frente a $9\,258\,793$ y $9\,066\,265$, diferencias de menos del 0,25\,\% y del 0,06\,\% que reflejan el único efecto de que Lucene traiga los algoritmos de Snowball 2.x mientras la biblioteca del propio es la 3.1, la cual reduce algunas formas de modo distinto (\textit{universal} queda \texttt{univers} en Lucene y \texttt{universal} en el propio). La verificación token por token que guarda \texttt{elasticsearch/salida/verificacion\_*.json} coincide en los diez textos de prueba y solo falla, en las políticas con stemming, en documentos reales que contienen esas palabras.
 
-Lo que muestra la tabla:
-\begin{itemize}
-  \item \textbf{La normalización es equivalente.} El número de tokens indexados es idéntico en las tres políticas ($52\,853\,741$, $32\,302\,963$ y $32\,378\,326$), y con la política mínima, que no reduce nada, también lo son el vocabulario y los postings ($519\,119$ términos y $12\,119\,321$ postings en las dos implementaciones). Con la intermedia y la agresiva el vocabulario difiere en 80 y 893 términos (menos del 0,25\,\%) y los postings en menos del 0,06\,\%: es el único efecto de que Lucene traiga los algoritmos de Snowball 2.x mientras la biblioteca del propio es la 3.1, que reduce algunas formas distinto (\textit{universal} queda \texttt{univers} en Lucene y \texttt{universal} en el propio). La verificación token por token que guarda \texttt{elasticsearch/salida/verificacion\_*.json} coincide en los diez textos de prueba y solo falla, en las políticas con stemming, en documentos reales que contienen esas palabras.
-  \item \textbf{El formato comprimido de Lucene ocupa entre 5,6 y 6 veces menos que el archivo propio.} Elasticsearch mide 27,64, 20,31 y 19,26 MB frente a 154,37, 117,65 y 114,76 MB del propio. La diferencia es de diseño: Lucene guarda los postings como diferencias entre documentos consecutivos, comprimidas con \emph{frame of reference} (entre 1,8 y 2,0 bytes por ocurrencia en esta colección, diccionario incluido), y agrupa el diccionario en bloques con prefijos compartidos, mientras que el propio paga 12 bytes fijos por posting sin compresión, que es el precio de un archivo inspeccionable byte a byte con \texttt{hexdump}. El tamaño se midió con la API \texttt{\_disk\_usage} sobre el índice reposado y descuenta \texttt{\_recovery\_source}, la copia interna del documento original que Elasticsearch 8 guarda mientras \texttt{\_source} está filtrado y que expira sola: sin ese descuento el \emph{store} reporta hasta 237 MB, casi todo copia de respaldo y no índice. El desglose está en \texttt{elasticsearch/salida/descomposicion\_disco.json}: con la mínima, 24,3 MB de índice invertido, 2,4 de \texttt{\_source} con metadatos y 1,7 de \emph{doc values}.
-  \item \textbf{El tiempo le cuesta más a Elasticsearch, y el cociente crece con la política.} Elasticsearch tardó 1,84, 2,19 y 2,84 veces lo del propio (314,86, 484,80 y $1\,129,83$ s contra 170,94, 221,01 y 398,28), medidos ambos en la misma máquina (\MedicionMeta; Elasticsearch en Docker con un heap de 1 GB), así que los tiempos absolutos no son comparables con otras máquinas pero los cocientes sí. La fase dominante del lado de Elasticsearch es la de estadísticas (199,63, 306,28 y 656,16 s): para calcular $tf$, $df$ y las normas vuelve a analizar los diez mil documentos con \emph{mtermvectors}, mientras que el propio acumula esas cifras en su única pasada SPIMI; encima paga HTTP y JSON por documento, y el guardado de normas (59,65, 87,89 y 232,71 s) reenvía la colección completa. Con la agresiva el cociente sube porque sus seis \emph{char filters} de expresiones regulares corren sobre el texto completo en cada pasada (la fase de carga pasa de 46,98 y 78,96 a 233,83 s); la compactación final a un solo segmento añade 8,32, 11,30 y 6,64 s. La memoria tampoco es directamente comparable: el propio reporta el pico de RSS del proceso (279 a 303 MB) y Elasticsearch el heap usado de su JVM (546 a 768 MB de 1024 configurados).
-\end{itemize}
+El formato comprimido de Lucene ocupa entre 5,6 y 6,0 veces menos que el archivo propio, porque Elasticsearch mide 27,64, 20,31 y 19,26 MB frente a los 154,37, 117,65 y 114,76 MB del propio, es decir, entre 2\,019 y 2\,898 bytes por documento en Elasticsearch frente a entre 12\,033 y 16\,187 en el propio. La diferencia es de diseño, dado que Lucene guarda los postings como diferencias entre documentos consecutivos comprimidas con \emph{frame of reference} (entre 1,8 y 2,0 bytes por ocurrencia en esta colección, diccionario incluido) y agrupa el diccionario en bloques con prefijos compartidos, mientras que el propio paga 12 bytes fijos por posting sin compresión, que es el precio de un archivo inspeccionable byte a byte con \texttt{hexdump}. El tamaño se mide con la API \texttt{\_disk\_usage} sobre el índice reposado y descuenta \texttt{\_recovery\_source}, la copia interna del documento original que Elasticsearch 8 guarda mientras \texttt{\_source} está filtrado y que expira sola, porque sin ese descuento el \emph{store} reporta hasta 237 MB, casi todo copia de respaldo y no índice. El desglose vive en \texttt{elasticsearch/salida/descomposicion\_disco.json}, donde con la mínima hay 24,3 MB de índice invertido, 2,4 de \texttt{\_source} con metadatos y 1,7 de \emph{doc values}.
 
-La tabla mide resultados; el funcionamiento interno explica de dónde salen. La construcción sigue modelos distintos: el propio aplica SPIMI ---acumula bloques en memoria, los escribe a disco y los fusiona una vez, en un único proceso--- y Lucene hace algo parecido en espíritu pero distinto en el mecanismo: cada documento entra a un búfer en memoria y, al llenarse, se escribe un \emph{segmento} inmutable que es un mini índice completo; los segmentos se fusionan después en segundo plano según una \emph{merge policy}, con varios hilos de indexación y lotes \emph{bulk} concurrentes. De ahí la ventaja estructural de Lucene: los documentos nuevos viven en segmentos nuevos sin tocar los anteriores, mientras que agregar un documento al propio obliga a reconstruirlo entero, porque el IDF y las normas de todos los demás cambian.
+El tiempo le cuesta más a Elasticsearch y el cociente crece con la política, con 1,84, 2,19 y 2,84 veces el tiempo del propio (314,86, 484,80 y $1\,129,83$ s frente a 170,94, 221,01 y 398,27 s), medidos ambos en la misma máquina (\MedicionMeta, con Elasticsearch corriendo en Docker y un heap de 1 GB), de modo que los tiempos absolutos no son comparables con otras máquinas aunque los cocientes sí lo son. La fase dominante del lado de Elasticsearch es la de estadísticas (199,63, 306,28 y 656,16 s), porque para calcular $tf$, $df$ y las normas vuelve a analizar los diez mil documentos con \emph{mtermvectors} mientras que el propio acumula esas cifras en su única pasada SPIMI, y encima paga HTTP y JSON por documento, mientras que el guardado de normas (59,65, 87,89 y 232,71 s) reenvía la colección completa. Con la agresiva el cociente sube porque sus seis \emph{char filters} de expresiones regulares corren sobre el texto completo en cada pasada (la fase de carga pasa de 46,98 y 78,96 a 233,83 s), y la compactación final a un solo segmento añade 8,32, 11,30 y 6,64 s. La memoria tampoco es directamente comparable, ya que el propio reporta el pico de RSS del proceso (entre 279 y 303 MB) y Elasticsearch el heap usado de su JVM (entre 546 y 768 MB de 1024 configurados).
 
-En disco, la diferencia se hereda del formato. El propio es un único archivo con secciones de tamaño fijo, inspeccionable con \texttt{hexdump}; Lucene reparte cada segmento en varios archivos con rol propio: \texttt{.tim} guarda el diccionario en bloques ordenados que comparten prefijo y \texttt{.tip} es un autómata de estados finitos que lleva directo al bloque correcto, de modo que en memoria no vive el vocabulario sino solo ese índice compacto que comparte prefijos y sufijos; \texttt{.doc} guarda los postings comprimidos (no existe \texttt{.pos} porque se indexa con \texttt{freqs}); \texttt{.fdt}/\texttt{.fdx}, los campos almacenados; \texttt{.dvd}/\texttt{.dvm}, los \emph{doc values} columnares con la norma y el idioma; \texttt{.si} y \texttt{segments\_N} describen el segmento y la lista de activos, y \texttt{.liv} marca los borrados, que desaparece tras el \emph{forcemerge}. El \emph{script} \texttt{herramientas/archivos\_lucene.sh} los lista para cualquier índice creado; en el propio, el papel de ese autómata lo hace la búsqueda binaria sobre el diccionario ordenado.
+Las cifras anteriores miden resultados, mientras que el funcionamiento interno explica de dónde salen. La construcción sigue modelos distintos, porque el propio aplica SPIMI y acumula bloques en memoria, los escribe a disco y los fusiona una sola vez en un único proceso, mientras que Lucene hace algo parecido en espíritu pero distinto en el mecanismo, ya que cada documento entra a un búfer en memoria y, al llenarse, se escribe un \emph{segmento} inmutable que es un mini índice completo, y los segmentos se fusionan después en segundo plano según una \emph{merge policy}, con varios hilos de indexación y lotes \emph{bulk} concurrentes. De ahí la ventaja estructural de Lucene, donde los documentos nuevos viven en segmentos nuevos sin tocar los anteriores, mientras que agregar un documento al propio obliga a reconstruirlo entero porque el IDF y las normas de todos los demás cambian.
 
-La diferencia de fondo está en dónde se calcula el peso. El propio guarda en cada posting el peso $w_{t,d}$ ya calculado, así que buscar es leer, multiplicar y sumar; Lucene guarda estadísticas ($tf$ por documento, $df$) y calcula el puntaje al buscar con la similitud programada. Esa elección es la que obliga a la fase de estadísticas citada arriba, porque la norma coseno no puede calcularla un \emph{analyzer} y hay que recorrer los vectores de todos los documentos; a cambio, agregar documentos a Lucene no obliga a recalcular los pesos de los existentes. Quedan diferencias menores documentadas y aceptadas: el IDF se calcula por campo de idioma (el de \texttt{contenido\_es}, sobre los documentos en español), mientras el propio usa un diccionario único sobre toda la muestra, lo que no afecta el vocabulario ni los postings pero sí los valores de los pesos, y unificar el campo obligaría a un solo stemmer para toda la colección; la İ turca y la sigma final griega, que Python y Lucene pasan a minúscula con reglas distintas; la longitud medida en unidades UTF-16 frente a caracteres, solo relevante fuera del plano básico; y las etiquetas en mayúsculas del texto original, que el propio conserva (\texttt{<BR>}) y Elasticsearch minúscula (\texttt{<br>}).
+En disco la diferencia se hereda del formato, porque el propio es un único archivo con secciones de tamaño fijo, inspeccionable con \texttt{hexdump}, mientras que Lucene reparte cada segmento en varios archivos con rol propio, donde \texttt{.tim} guarda el diccionario en bloques ordenados que comparten prefijo, \texttt{.tip} es un autómata de estados finitos que lleva directo al bloque correcto (de modo que en memoria no vive el vocabulario sino solo ese índice compacto que comparte prefijos y sufijos), \texttt{.doc} guarda los postings comprimidos y no existe \texttt{.pos} porque se indexa con \texttt{freqs}, \texttt{.fdt}/\texttt{.fdx} contienen los campos almacenados, \texttt{.dvd}/\texttt{.dvm} guardan los \emph{doc values} columnares con la norma y el idioma, \texttt{.si} y \texttt{segments\_N} describen el segmento y la lista de activos, y \texttt{.liv} marca los borrados y desaparece tras el \emph{forcemerge}. El \emph{script} \texttt{herramientas/archivos\_lucene.sh} los lista para cualquier índice creado, y en el propio el papel de ese autómata lo hace la búsqueda binaria sobre el diccionario ordenado.
 
-Cada diseño paga su ventaja. El propio es un formato totalmente controlado e inspeccionable, sin dependencias de servicios externos y con una búsqueda trivial porque los pesos ya están; su precio es no comprimir, indexar en un solo proceso y rehacerlo todo para agregar un documento. Elasticsearch comprime postings y diccionario, indexa de forma incremental y concurrente, declara la normalización con componentes ya probados y deja una API HTTP lista para el buscador de la siguiente etapa del proyecto; su precio es un servicio con su JVM, un formato interno opaco, una similitud TF/IDF que hay que programar porque ya no viene integrada y las decisiones por documento (idioma, norma) fuera del \emph{analyzer}, pagadas en pasadas adicionales por HTTP y JSON.
+La diferencia de fondo está en dónde se calcula el peso. El propio guarda en cada posting el peso $w_{t,d}$ ya calculado, de modo que buscar es leer, multiplicar y sumar, mientras que Lucene guarda estadísticas ($tf$ por documento, $df$) y calcula el puntaje al buscar con la similitud programada. Esa elección es la que obliga a la fase de estadísticas citada arriba, porque la norma coseno no puede calcularla un \emph{analyzer} y hay que recorrer los vectores de todos los documentos, aunque a cambio agregar documentos a Lucene no obliga a recalcular los pesos de los existentes. Quedan diferencias menores documentadas y aceptadas, entre ellas que el IDF se calcula por campo de idioma (el de \texttt{contenido\_es}, sobre los documentos en español) mientras el propio usa un diccionario único sobre toda la muestra, lo que no afecta el vocabulario ni los postings pero sí los valores de los pesos, y que unificar el campo obligaría a un solo stemmer para toda la colección. También la İ turca y la sigma final griega pasan a minúscula con reglas distintas en Python y Lucene, la longitud se mide en unidades UTF-16 frente a caracteres (solo relevante fuera del plano básico), y las etiquetas en mayúsculas del texto original se conservan en el propio (\texttt{<BR>}) mientras que Elasticsearch las pasa a minúscula (\texttt{<br>}).
+
+Cada diseño paga su ventaja, porque el propio es un formato totalmente controlado e inspeccionable, sin dependencias de servicios externos y con una búsqueda trivial dado que los pesos ya están, a cambio de no comprimir, indexar en un solo proceso y rehacerlo todo para agregar un documento. Elasticsearch, por su parte, comprime postings y diccionario, indexa de forma incremental y concurrente, declara la normalización con componentes ya probados y deja una API HTTP lista para el buscador de la siguiente etapa del proyecto, con el precio de un servicio con su JVM, un formato interno opaco, una similitud TF/IDF que hay que programar porque ya no viene integrada y las decisiones por documento (idioma, norma) fuera del \emph{analyzer}, pagadas en pasadas adicionales por HTTP y JSON.
 
 \subsection{Composición de la muestra y razón texto-índice}
 
@@ -611,27 +560,11 @@ La muestra de 10 000 documentos reparte su texto de forma muy desigual entre los
 \end{table}
 }{}
 
-\IfFileExists{tablas/razon_texto.tex}{%
-La Tabla~\ref{tab:razon-texto} compara el tamaño de cada índice con el texto del que sale. Incluso la política mínima, que conserva todas las palabras, ocupa cerca de la mitad del texto original, porque el índice guarda cada término una sola vez y solo un registro de doce bytes por par término-documento. Las políticas intermedia y agresiva lo bajan a cerca del 38\,\% y el 37\,\%.
-
-\begin{table}[htbp]
-  \centering
-  \footnotesize
-  \caption{Tamaño del índice frente al texto de la muestra.}
-  \label{tab:razon-texto}
-  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
-    \toprule
-    \textbf{Política} & \textbf{Texto (MB)} & \textbf{Índice (MB)} & \textbf{Índice / texto (\%)} \\
-    \midrule
-    \filas{tablas/razon_texto.tex}
-    \bottomrule
-  \end{tabular*}
-\end{table}
-}{}
+El texto crudo de la muestra ocupa $313,89$ MB, de modo que incluso la política mínima, que conserva todas las palabras, produce un índice de $154,37$ MB que ronda la mitad del texto (49,2\,\%), porque el índice guarda cada término una sola vez y solo un registro de doce bytes por par término-documento. Las políticas intermedia y agresiva bajan el índice a $117,65$ y $114,76$ MB, es decir, a un 37,5\,\% y un 36,6\,\% del texto original.
 
 \subsection{Escala de la colección}
 
-La muestra medida es el 3,2\,\% de la colección completa: 10 000 de los 317 657 documentos, que suman $5{,}10$ GiB de texto. Una proyección lineal de la Tabla~\ref{tab:benchmark-indices} a toda la colección da del orden de 90 minutos para la mínima, 117 para la intermedia y 211 (tres horas y media) para la agresiva, con archivos de entre 3,6 y 4,9 GB; es una extrapolación, no una medición, pero marca el orden de magnitud de indexar el corpus completo. En cambio la memoria no crece con la colección: el pico medido en las tres políticas (279 a 303 MB) refleja que el particionamiento de SPIMI se decide comparando la memoria residente real contra el límite del archivo de configuración y no un número fijo de documentos, así que indexar la colección completa exige disco y paciencia, no más RAM.
+La muestra medida es el 3,2\,\% de la colección completa, es decir, 10 000 de los 317 657 documentos, que suman $5{,}10$ GiB de texto. Una proyección lineal de la Tabla~\ref{tab:benchmark-indices} a toda la colección da del orden de 90 minutos para la mínima, 117 para la intermedia y 211 (tres horas y media) para la agresiva, con archivos de entre 3,6 y 4,9 GB, y aunque es una extrapolación y no una medición, marca el orden de magnitud de indexar el corpus completo. La memoria, en cambio, no crece con la colección, porque el pico medido en las tres políticas (entre 279 y 303 MB) refleja que el particionamiento de SPIMI se decide comparando la memoria residente real contra el límite del archivo de configuración y no un número fijo de documentos, de modo que indexar la colección completa exige disco y paciencia, no más RAM.
 
 
 % =========================================================
@@ -646,7 +579,7 @@ En correspondencia con las directrices de la especificación técnica, el índic
 
 La arquitectura del formato se fundamenta en dos principios rectores:
 \begin{enumerate}
-    \item \textbf{Alineación deliberada para inspección con \texttt{hexdump -C}:} el encabezado se reservó en sesenta y cuatro bytes exactos para cubrir con precisión las primeras cuatro líneas de dieciséis bytes del visor hexadecimal, mientras que los registros documentales y de ocurrencias poseen dimensiones fijas de cuarenta y cuatro y doce bytes respectivamente, almacenando las cadenas del vocabulario en codificación UTF-8 para su lectura directa en la columna ASCII.
+    \item \textbf{Alineación deliberada para inspección con \texttt{hexdump -C}:} el encabezado ocupa sesenta y cuatro bytes exactos para cubrir con precisión las primeras cuatro líneas de dieciséis bytes del visor hexadecimal, mientras que los registros documentales y de ocurrencias tienen dimensiones fijas de cuarenta y cuatro y doce bytes respectivamente, y las cadenas del vocabulario se almacenan en codificación UTF-8 para su lectura directa en la columna ASCII.
     \item \textbf{Capacidad de acceso aleatorio:} la uniformidad en las estructuras permite consultar la norma vectorial o los metadatos de cualquier documento en tiempo constante calculando su posición física como $\text{offset} = 64 + (\text{doc\_id} \times 44)$, al tiempo que la ordenación alfabética del léxico posibilita búsquedas binarias en $O(\log |V|)$ y saltos directos hacia los bloques de ocurrencias asociados.
 \end{enumerate}
 
@@ -788,7 +721,7 @@ Los primeros sesenta y cuatro bytes del archivo corresponden a los metadatos glo
     \texttt{0x1C - 0x23} & \texttt{uint64}  & 8 & Desplazamiento a la tabla de documentos: byte 64, equivalente a 0x40 \\
     \texttt{0x24 - 0x2B} & \texttt{uint64}  & 8 & Desplazamiento a la sección del diccionario: byte $440\,064$, equivalente a 0x6B700 \\
     \texttt{0x2C - 0x33} & \texttt{uint64}  & 8 & Desplazamiento a la sección de postings: byte $12\,254\,953$, equivalente a 0xBAFEE9 \\
-    \texttt{0x34 - 0x3F} & \texttt{byte[12]} & 12 & Modelo de ponderación: byte 0 con el esquema $tf$, byte 1 con el esquema $idf$ y byte 2 con banderas de coseno e IDF suavizado; los nueve bytes restantes quedan en cero \\
+    \texttt{0x34 - 0x3F} & \texttt{byte[12]} & 12 & Modelo de ponderación: byte 0 con el esquema $tf$, byte 1 con el esquema $idf$ y byte 2 con banderas de coseno e IDF suavizado, mientras que los nueve bytes restantes quedan en cero \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -879,7 +812,7 @@ A partir del byte \texttt{0x00BAFEE9} se despliegan las listas de ocurrencias ag
   \end{tabular*}
 \end{table}
 
-La correspondencia del modelo matemático se comprueba verificando la coincidencia entre la ponderación teórica y su registro binario; por ejemplo, para el término \texttt{"0-0"}, cuyo bloque comienza en \texttt{0x00BAFF19}, presente en el documento doscientos ochenta y tres con una frecuencia $tf=2$ y $df = 27$:
+La correspondencia del modelo matemático se comprueba verificando la coincidencia entre la ponderación teórica y su registro binario. Por ejemplo, el término \texttt{"0-0"}, cuyo bloque comienza en \texttt{0x00BAFF19}, está presente en el documento doscientos ochenta y tres con una frecuencia $tf=2$ y $df = 27$, y su peso teórico es
 \begin{equation}
     w_{t,d} = (1 + \ln(2)) \times \ln(10\,000/27 + 1) = (1 + 0.693147) \times 5.9172 \approx 10.0187
 \end{equation}
@@ -899,11 +832,11 @@ uv run indexador inspeccionar salida/indice_estandar.idx --termino "film"
 \section{Uso y reproducibilidad}
 \label{sec:uso}
 
-La colección no viaja con la entrega: la aporta Progra00 y ambos indexadores la leen de \texttt{../Progra00/almacenamiento/} (la base SQLite \texttt{metadatos\_araña.db} y el repositorio de texto plano). Todas las cifras de este informe salen de artefactos medidos con el mismo límite de documentos ---los \texttt{.idx} y \texttt{salida/benchmark\_indices.json} del propio, y \texttt{elasticsearch/salida/benchmark\_elasticsearch.json}---, de modo que reconstruir los índices y recompilar basta para reproducirlas.
+La colección la aporta Progra00 y ambos indexadores la leen de \texttt{../Progra00/almacenamiento/}, de donde salen la base SQLite \texttt{metadatos\_araña.db} y el repositorio de texto plano. Todas las cifras de este informe provienen de artefactos medidos con el mismo límite de documentos, entre ellos los \texttt{.idx} y \texttt{salida/benchmark\_indices.json} del propio junto con \texttt{elasticsearch/salida/benchmark\_elasticsearch.json}, de modo que reconstruir los índices y recompilar basta para reproducirlas.
 
 \subsection{Indexador propio (Python y SPIMI)}
 
-Requiere Python 3.13 o superior y \texttt{uv}. Las pruebas unitarias y de integración se corren con \texttt{uv run pytest -q} y el linter con \texttt{uv run ruff check src scripts tests}. El CLI tiene cuatro comandos:
+El indexador propio requiere Python 3.13 o superior junto con \texttt{uv}, sus pruebas unitarias y de integración se corren con \texttt{uv run pytest -q} y el linter con \texttt{uv run ruff check src scripts tests}, y su CLI tiene cuatro comandos:
 
 \begin{lstlisting}[language=bash, caption={Instalación y uso del indexador propio, desde \texttt{Progra01/propio}.}]
 uv sync
@@ -913,11 +846,11 @@ uv run indexador buscar salida/indice_estandar.idx "film director" --top 5
 uv run indexador benchmark --limite 10000
 \end{lstlisting}
 
-Desde esa misma carpeta, \texttt{bash scripts/regenerar\_todo.sh 10000} regenera todo el informe: corre las pruebas y los casos compartidos, construye y verifica los tres índices, recalcula las estadísticas de \texttt{tablas/} y \texttt{datos/}, integra la comparación con Elasticsearch si su \emph{benchmark} existe y recompila este PDF con Tectonic. Conviene correrlo tras cambiar el normalizador, una lista de \texttt{recursos/} o una política.
+Desde esa misma carpeta, \texttt{bash scripts/regenerar\_todo.sh 10000} regenera todo el informe, porque corre las pruebas y los casos compartidos, construye y verifica los tres índices, recalcula las estadísticas de \texttt{tablas/} y \texttt{datos/} y recompila este PDF con Tectonic. Conviene correrlo tras cambiar el normalizador, una lista de \texttt{recursos/} o una política.
 
 \subsection{Indexador con Elasticsearch (Node.js)}
 
-Requiere Node.js 22.13 o superior (usa \texttt{node:sqlite}) y Docker con al menos 4 GB de RAM; la imagen se construye con el plugin \texttt{analysis-icu}. Las pruebas unitarias no requieren el servidor: \texttt{node --test}.
+El indexador con Elasticsearch requiere Node.js 22.13 o superior (usa \texttt{node:sqlite}) y Docker con al menos 4 GB de RAM, y su imagen se construye con el plugin \texttt{analysis-icu}. Las pruebas unitarias no requieren el servidor y se corren con \texttt{node --test}.
 
 \begin{lstlisting}[language=bash, caption={Flujo de Elasticsearch, desde \texttt{Progra01/elasticsearch}.}]
 docker compose up -d --build
@@ -930,15 +863,15 @@ npm run benchmark -- --limite 10000
 node src/cli.js buscar -c configuraciones/avanzado.conf "film director" --top 5
 \end{lstlisting}
 
-\texttt{generar\_casos.py} corre desde el entorno del propio (una vez por política) y escribe los tokens esperados y las raíces fijas; hay que correrlo siempre antes de indexar y otra vez cada vez que cambien el tesauro o el stemmer. \texttt{npm run benchmark} lee el \emph{benchmark} del propio en \texttt{../propio/salida/benchmark\_indices.json}, así que debe usar el mismo límite con que este se generó (10 000 en esta entrega). Kibana queda disponible en \url{http://localhost:5601} (menú Dev Tools) para inspeccionar el \emph{analyzer} con \texttt{\_analyze} y el puntaje de cada resultado con \texttt{"explain": true}.
+\texttt{generar\_casos.py} corre desde el entorno del propio (una vez por política) y escribe los tokens esperados junto con las raíces fijas, y hay que correrlo siempre antes de indexar y otra vez cada vez que cambien el tesauro o el stemmer. \texttt{npm run benchmark} lee el \emph{benchmark} del propio en \texttt{../propio/salida/benchmark\_indices.json}, así que debe usar el mismo límite con que este se generó, que aquí es 10 000. Kibana queda disponible en \url{http://localhost:5601} (menú Dev Tools) para inspeccionar el \emph{analyzer} con \texttt{\_analyze} y el puntaje de cada resultado con \texttt{"explain": true}.
 
 \subsection{Problemas frecuentes}
 
 \begin{itemize}
-  \item \textbf{No se conecta con Elasticsearch:} \texttt{docker compose up -d} y esperar un minuto; \texttt{docker compose logs elasticsearch} muestra el error. Si el mensaje es que falta \texttt{analysis-icu}, la imagen se levantó sin construir: \texttt{docker compose up -d --build}.
-  \item \textbf{Se cae al indexar:} subir la RAM asignada a Docker o el heap en \texttt{ES\_JAVA\_OPTS} del \texttt{docker-compose.yaml}.
-  \item \textbf{La indexación se detiene sin error:} casi siempre es el \emph{flood-stage watermark}: con el disco por encima del 95\,\% de uso, Elasticsearch bloquea la escritura de todos los índices; liberar espacio o subir los umbrales con \texttt{PUT \_cluster/settings}.
-  \item \textbf{Los tamaños del \emph{store} varían entre corridas:} el disco reportado incluye \texttt{\_recovery\_source}, la copia interna del documento original que expira sola mientras \texttt{\_source} está filtrado; para re-medir, hacer el \emph{forcemerge} y esperar a que \texttt{\_cat/segments} muestre un solo segmento.
+  \item \textbf{No se conecta con Elasticsearch:} cuando el servicio no responde, basta con \texttt{docker compose up -d} y esperar un minuto, y \texttt{docker compose logs elasticsearch} muestra el error. Si el mensaje indica que falta \texttt{analysis-icu}, la imagen arrancó sin construirse y hay que levantarla con \texttt{docker compose up -d --build}.
+  \item \textbf{Se cae al indexar:} el remedio es subir la RAM asignada a Docker o el heap en \texttt{ES\_JAVA\_OPTS} del \texttt{docker-compose.yaml}.
+  \item \textbf{La indexación se detiene sin error:} casi siempre es el \emph{flood-stage watermark}, con el que un disco por encima del 95\,\% de uso lleva a Elasticsearch a bloquear la escritura de todos los índices, y se resuelve liberando espacio o subiendo los umbrales con \texttt{PUT \_cluster/settings}.
+  \item \textbf{Los tamaños del \emph{store} varían entre corridas:} el disco reportado incluye \texttt{\_recovery\_source}, la copia interna del documento original que expira sola mientras \texttt{\_source} está filtrado, de modo que para volver a medir hay que hacer el \emph{forcemerge} y esperar a que \texttt{\_cat/segments} muestre un solo segmento.
 \end{itemize}
 
 
