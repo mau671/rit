@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from dataclasses import asdict
 from pathlib import Path
@@ -171,6 +172,7 @@ def comando_buscar(args: argparse.Namespace) -> int:
 
 def comando_benchmark(args: argparse.Namespace) -> int:
     """Ejecuta y compara las 3 políticas de indexación."""
+    os.chdir(Path(__file__).resolve().parents[2])
     dir_confs = Path("configuraciones")
     rutas_confs = [
         dir_confs / "minimo.conf",

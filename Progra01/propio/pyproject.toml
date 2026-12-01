@@ -1,7 +1,7 @@
 [project]
 name = "indexador"
 version = "0.1.0"
-description = "Add your description here"
+description = "Indexador TF/IDF con índice invertido binario y particionado SPIMI del dominio audiovisual"
 authors = [
     { name = "Mauricio González Prendas", email = "me@maugp.com" }
 ]

@@ -139,13 +139,14 @@ class MotorIndexadorSPIMI:
         la versión anterior, volcaba bloques demasiado grandes o demasiado
         pequeños según lo que tocara en cada tramo de la colección.
 
-        La consulta a ``/proc`` se hace cada 200 documentos para no pagar una
+        La consulta a ``/proc`` se hace cada 25 documentos para no pagar una
         lectura del sistema de archivos por documento en colecciones de cientos
-        de miles de archivos.
+        de miles de archivos, sin dejar que un bloque crezca demasiado entre
+        revisiones.
         """
         if self.limite_memoria_mb <= 0:
             return False
-        if docs_en_bloque % 200 != 0:
+        if docs_en_bloque % 25 != 0:
             return False
         return memoria_residente_mb() >= self.limite_memoria_mb
 

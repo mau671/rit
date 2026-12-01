@@ -85,10 +85,9 @@ def similitud(
     """Convierte el producto punto en similitud coseno o lo deja crudo."""
     if not usar_coseno:
         return producto_punto
-    denominador = norma_consulta * (norma_documento or 1.0)
-    if denominador <= 0.0:
+    if norma_consulta <= 0.0 or norma_documento <= 0.0:
         return 0.0
-    return producto_punto / denominador
+    return producto_punto / (norma_consulta * norma_documento)
 
 
 def validar_modelo(esquema_tf: str, esquema_idf: str) -> None:

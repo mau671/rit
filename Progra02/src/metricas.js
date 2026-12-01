@@ -197,7 +197,7 @@ export function rankingDesdeJuicios(docs, k = K_POR_DEFECTO) {
   let maxRango = 0;
   for (const d of ordenados) {
     if (Number.isInteger(d.rango) && d.rango > 0) {
-      porRango.set(d.rango, d.doc_id);
+      if (!porRango.has(d.rango)) porRango.set(d.rango, d.doc_id);
       maxRango = Math.max(maxRango, d.rango);
     } else {
       sueltos.push(d.doc_id);

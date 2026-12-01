@@ -59,9 +59,9 @@ class TestSimilitud:
         assert similitud(10.0, 2.0, 5.0) == pytest.approx(1.0)
         assert similitud(10.0, 2.0, 10.0) == pytest.approx(0.5)
 
-    def test_norma_documento_cero_no_divide(self) -> None:
-        # Un documento con norma 0 no puede producir una excepción.
-        assert similitud(5.0, 2.0, 0.0) == pytest.approx(2.5)
+    def test_norma_documento_cero_da_similitud_nula(self) -> None:
+        # Un documento sin términos no tiene dirección en el espacio vectorial.
+        assert similitud(5.0, 2.0, 0.0) == 0.0
 
     def test_sin_coseno_devuelve_producto_punto(self) -> None:
         assert similitud(5.0, 2.0, 3.0, usar_coseno=False) == 5.0

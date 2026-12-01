@@ -25,15 +25,26 @@ import snowballstemmer
 
 from .configuracion import ConfiguracionNormalizacion
 
+
 # ==============================================================================
 # RECURSOS COMPARTIDOS (stopwords, sinónimos, tesauro)
 # ==============================================================================
 # Viven en ``recursos/`` (raíz del proyecto) y no en el código para que el indexador
 # Lucene cargue exactamente las mismas listas. ``INDEXADOR_RECURSOS`` permite
 # apuntar a otro directorio.
-DIRECTORIO_RECURSOS: Final[Path] = Path(
-    os.environ.get("INDEXADOR_RECURSOS") or Path(__file__).resolve().parents[3] / "recursos"
-)
+def _buscar_recursos() -> Path:
+    """Localiza ``recursos/`` sin depender de una profundidad fija de directorios."""
+    configurado = os.environ.get("INDEXADOR_RECURSOS")
+    if configurado:
+        return Path(configurado)
+    for base in Path(__file__).resolve().parents:
+        candidato = base / "recursos"
+        if (candidato / "stopwords_es.txt").is_file():
+            return candidato
+    return Path(__file__).resolve().parents[3] / "recursos"
+
+
+DIRECTORIO_RECURSOS: Final[Path] = _buscar_recursos()
 
 
 def _lineas_utiles(nombre: str) -> Iterator[str]:

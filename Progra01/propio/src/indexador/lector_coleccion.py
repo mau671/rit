@@ -62,13 +62,15 @@ class LectorColeccion:
             "SELECT id, url, hash_url, dominio, ruta_relativa, tamano_texto_bytes "
             "FROM documentos ORDER BY id ASC"
         )
+        parametros: tuple[int, ...] = ()
         if limite > 0:
-            query += f" LIMIT {limite}"
+            query += " LIMIT ?"
+            parametros = (int(limite),)
 
         # Abrir SQLite en modo sólo lectura para no bloquear otros procesos
         with sqlite3.connect(f"file:{self.ruta_bd}?mode=ro", uri=True) as conn:
             cursor = conn.cursor()
-            cursor.execute(query)
+            cursor.execute(query, parametros)
 
             doc_id_secuencial = 0
             while True:

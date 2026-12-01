@@ -192,14 +192,22 @@ export function borrarJuicio(ruta, referencia) {
     const juicios = await leerJuicios(ruta);
     const buscada = normalizarConsulta(consulta);
     const indiceBuscado = esTexto(indice) ? String(indice).trim() : "";
-    const posicion = juicios.findIndex(
-      (j) =>
-        normalizarConsulta(j.consulta) === buscada &&
-        String(j.doc_id) === String(docId).trim() &&
-        String(j.evaluador) === String(evaluador).trim() &&
-        (!indiceBuscado || String(j.indice) === indiceBuscado),
-    );
-    if (posicion < 0) return { eliminado: false, juicio: null };
+    const coincidencias = juicios
+      .map((j, posicion) => ({ j, posicion }))
+      .filter(
+        ({ j }) =>
+          normalizarConsulta(j.consulta) === buscada &&
+          String(j.doc_id) === String(docId).trim() &&
+          String(j.evaluador) === String(evaluador).trim() &&
+          (!indiceBuscado || String(j.indice) === indiceBuscado),
+      );
+    if (coincidencias.length === 0) return { eliminado: false, juicio: null };
+    if (!indiceBuscado && coincidencias.length > 1) {
+      throw new ErrorJuicio(
+        "Hay juicios del mismo documento en varios índices, indique cuál se elimina.",
+      );
+    }
+    const posicion = coincidencias[0].posicion;
     const [juicio] = juicios.splice(posicion, 1);
     await escribirAtomico(ruta, juicios);
     return { eliminado: true, juicio };

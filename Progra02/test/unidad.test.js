@@ -7,7 +7,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { interpretarConsulta, textoParaPuntaje } from "../src/consulta.js";
-import { armarFragmentos, tituloDesdeUrl } from "../src/fragmentos.js";
+import { armarFragmentos, rutaTexto, tituloDesdeUrl } from "../src/fragmentos.js";
+import { borrarJuicio } from "../src/juicios.js";
+import { rankingDesdeJuicios } from "../src/metricas.js";
 
 test("interpreta la sintaxis avanzada", () => {
   const c = interpretarConsulta('director "ciencia ficción" +kubrick -remake -"versión extendida" dominio:IMSDB.com idioma:en');
@@ -73,4 +75,41 @@ test("documento ausente en el repositorio", async () => {
     opciones: { caracteres_analisis: 10, caracteres_fragmento: 10, fragmentos_por_resultado: 1 },
   });
   assert.equal(r.disponible, false);
+});
+
+
+test("rutaTexto rechaza rutas fuera del repositorio", () => {
+  const base = mkdtempSync(join(tmpdir(), "encuadre-ruta-"));
+  assert.throws(() => rutaTexto(base, "../secreto.txt"), /fuera del repositorio/);
+  assert.equal(
+    rutaTexto(base, "tvtropes.org/documentos/aa/x.txt"),
+    join(base, "tvtropes.org/documentos/aa/x.txt"),
+  );
+});
+
+test("borrar un juicio sin índice exige desambiguar entre índices", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "encuadre-juicios-"));
+  const ruta = join(dir, "juicios.json");
+  const base = { consulta: "film", doc_id: "1", evaluador: "mau", relevante: 1, rango: 1, url: "https://ejemplo.test/x", titulo: "X" };
+  writeFileSync(ruta, JSON.stringify([
+    { ...base, indice: "rit_avanzado" },
+    { ...base, indice: "rit_estandar" },
+  ]));
+  await assert.rejects(
+    () => borrarJuicio(ruta, { consulta: "film", doc_id: "1", evaluador: "mau" }),
+    /varios índices/,
+  );
+  const resultado = await borrarJuicio(ruta, { consulta: "film", indice: "rit_estandar", doc_id: "1", evaluador: "mau" });
+  assert.equal(resultado.eliminado, true);
+  assert.equal(resultado.juicio.indice, "rit_estandar");
+});
+
+test("el ranking de respaldo conserva el primer documento de cada rango", () => {
+  const docs = new Map([
+    ["a", { doc_id: "a", rango: 1 }],
+    ["b", { doc_id: "b", rango: 1 }],
+  ]);
+  const { ids } = rankingDesdeJuicios(docs, 2);
+  assert.equal(ids[0], "a");
+  assert.equal(ids[1], null);
 });

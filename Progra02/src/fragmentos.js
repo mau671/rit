@@ -12,7 +12,7 @@
 // consulta resalta "directores", "cineasta" y "filmmaker" en el texto.
 
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, relative, isAbsolute } from "node:path";
 
 const VENTANA_TOKENS = 40;
 
@@ -131,9 +131,15 @@ function primeraLineaDe(texto) {
   return `${linea.slice(0, corte > 40 ? corte : 90)}…`;
 }
 
-/** Ruta del .txt de un resultado. */
+/** Ruta del .txt de un resultado, siempre dentro del repositorio. */
 export function rutaTexto(repositorio, rutaRelativa) {
-  return join(repositorio, rutaRelativa);
+  const base = repositorio;
+  const destino = join(base, rutaRelativa);
+  const relativa = relative(base, destino);
+  if (relativa === "" || relativa.startsWith("..") || isAbsolute(relativa)) {
+    throw new Error("Ruta de texto fuera del repositorio");
+  }
+  return destino;
 }
 
 /**
