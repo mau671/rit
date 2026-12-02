@@ -170,7 +170,7 @@ genera con el script de abajo.
 bash scripts/empaquetar_entrega.sh
 ```
 
-Genera `Progra01.tar.gz` y `Progra02.tar.gz` en la raíz, uno por entrega.
+Genera `Progra01/Progra01.tar.gz` y `Progra02/Progra02.tar.gz`, uno dentro de la carpeta de su entrega.
 Ambos incluyen el repositorio Git (la carpeta `rit/` con `.git`) y el árbol
 completo de su proyecto con fuentes LaTeX, PDF, tablas, datos, enunciados y,
 en el caso de Progra01, los tres índices `propio/salida/indice_*.idx` y los
